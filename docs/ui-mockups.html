@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Image Classification Lab — варіанти інтерфейсу</title>
+<style>
+  :root {
+    --bg:#08080c; --page:#0e0e15; --panel:#14141c; --panel2:#1a1a24; --panel3:#222230;
+    --border:#282836; --border2:#363648;
+    --text:#e8e8ee; --dim:#8b8b9c; --dimmer:#5c5c6b;
+    --accent:#4d8dfc; --accent-bg:#17305c;
+    --good:#4ade80; --warn:#fbbf24; --bad:#f87171; --cyan:#22d3ee; --violet:#a78bfa;
+    --mono:"Cascadia Mono","Consolas","SF Mono",monospace;
+    --sans:"Segoe UI",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:15px;line-height:1.6}
+
+  header{max-width:1320px;margin:0 auto;padding:52px 24px 8px}
+  header h1{font-size:29px;margin:0 0 8px;font-weight:600;letter-spacing:-.02em}
+  header p{color:var(--dim);margin:0;max-width:820px}
+  .nav{max-width:1320px;margin:22px auto 0;padding:0 24px;display:flex;gap:8px;flex-wrap:wrap}
+  .nav a{color:var(--dim);text-decoration:none;border:1px solid var(--border);border-radius:999px;padding:6px 14px;font-size:13px}
+  .nav a:hover{color:var(--text);border-color:var(--accent);background:var(--accent-bg)}
+
+  section{max-width:1320px;margin:0 auto;padding:52px 24px;border-top:1px solid var(--border)}
+  section:first-of-type{border-top:none}
+  .head{display:flex;align-items:baseline;gap:14px;margin-bottom:6px}
+  .num{font-family:var(--mono);font-size:13px;color:var(--accent);border:1px solid var(--accent);border-radius:6px;padding:1px 8px}
+  h2{font-size:22px;margin:0;font-weight:600}
+  .sub{color:var(--dim);margin:0 0 20px;max-width:880px}
+  .verdict{display:flex;gap:28px;margin-top:16px;flex-wrap:wrap}
+  .verdict div{flex:1 1 320px}
+  .verdict b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px}
+  .plus b{color:var(--good)} .minus b{color:var(--bad)}
+  .verdict p{margin:0;color:var(--dim);font-size:14px}
+
+  /* window */
+  .win{background:var(--page);border:1px solid var(--border2);border-radius:9px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.6)}
+  .titlebar{height:30px;background:#f2f2f5;color:#24242c;display:flex;align-items:center;padding:0 11px;font-size:12px;gap:8px}
+  .titlebar .sq{width:11px;height:11px;border-radius:2px;background:linear-gradient(135deg,#4d8dfc,#22c1a5)}
+  .titlebar .spacer{flex:1}
+  .titlebar .ctl{color:#6a6a78;font-family:var(--mono);letter-spacing:3px}
+  .app{display:flex;flex-direction:column;height:820px;font-size:11px;font-family:var(--mono)}
+
+  /* menu + toolbar */
+  .menubar{height:24px;background:var(--panel2);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:2px;padding:0 6px;color:var(--dim);font-size:11px}
+  .menubar span{padding:2px 8px;border-radius:3px;display:inline-flex;align-items:center;gap:4px}
+  .menubar span.on{background:var(--panel3);color:var(--text)}
+  .toolbar{height:30px;background:var(--panel);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:5px;padding:0 8px}
+  .toolbar .sep{width:1px;height:17px;background:var(--border2);margin:0 3px}
+
+  /* status bar */
+  .status{height:23px;background:var(--panel2);border-top:1px solid var(--border);display:flex;align-items:center;gap:0;padding:0 9px;color:var(--dim);font-size:10.5px}
+  .status i{font-style:normal;display:inline-flex;align-items:center;gap:5px;padding:0 11px;border-right:1px solid var(--border)}
+  .status i:first-child{padding-left:0}
+  .status .sp{flex:1;border:none}
+
+  /* panels */
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:5px;display:flex;flex-direction:column;overflow:hidden;min-height:0}
+  .ph{background:var(--panel2);border-bottom:1px solid var(--border);padding:5px 9px;display:flex;align-items:center;gap:7px;font-weight:600;font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--dim)}
+  .ph .r{margin-left:auto;display:flex;gap:7px;font-weight:400;text-transform:none;letter-spacing:0}
+  .pb{padding:8px 9px;overflow:hidden;flex:1;min-height:0}
+  .pb.tight{padding:0}
+
+  .row{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+  .row:last-child{margin-bottom:0}
+  .grow{flex:1}
+  .label{color:var(--dim);min-width:70px;font-size:10.5px}
+
+  .btn{background:var(--panel3);border:1px solid var(--border2);border-radius:4px;padding:3px 8px;display:inline-flex;align-items:center;gap:5px;color:var(--text);white-space:nowrap;font-size:10.5px}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#05070d;font-weight:600}
+  .btn.ghost{background:transparent;color:var(--dim)}
+  .btn.sm{padding:1px 6px;font-size:10px}
+
+  .field{background:#0a0a11;border:1px solid var(--border);border-radius:4px;padding:3px 7px;display:flex;align-items:center;gap:6px;font-size:10.5px}
+  .field .caret{margin-left:auto;color:var(--dimmer);font-size:9px}
+  .slider{flex:1;height:4px;background:#0a0a11;border-radius:2px;position:relative;border:1px solid var(--border)}
+  .slider i{position:absolute;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--accent)}
+  .slider s{position:absolute;left:0;top:0;bottom:0;background:var(--accent-bg);border-radius:2px;text-decoration:none}
+  .chk{width:11px;height:11px;border:1px solid var(--border2);border-radius:2px;background:#0a0a11;display:inline-block;flex:none}
+  .chk.on{background:var(--accent);border-color:var(--accent)}
+
+  table.t{width:100%;border-collapse:collapse;font-size:10.5px}
+  table.t th{text-align:left;color:var(--dim);font-weight:500;border-bottom:1px solid var(--border);padding:3px 6px;background:var(--panel2);position:sticky;top:0;white-space:nowrap}
+  table.t td{padding:2.5px 6px;border-bottom:1px solid #1c1c26;white-space:nowrap}
+  table.t tr:last-child td{border-bottom:none}
+  table.t tr.hl td{background:rgba(77,141,252,.09)}
+  table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
+  table.t th.n{text-align:right}
+  .scroll{overflow:hidden;position:relative;height:100%}
+
+  .sw{width:11px;height:11px;border-radius:2px;display:inline-block;vertical-align:-1px;margin-right:5px}
+  .sw-c{background:#e8a0a0}.sw-s{background:#8fe0a8}.sw-t{background:#c9b6e8}
+  .thumb{border-radius:3px;border:1px solid var(--border);flex:none}
+  .th-c{background:radial-gradient(circle at 47% 51%,#e8a0a0 0 40%,#23232c 41%)}
+  .th-s{background:#23232c;position:relative}.th-s::after{content:"";position:absolute;inset:22%;background:#8fe0a8;border-radius:2px;transform:rotate(11deg)}
+  .th-t{background:#23232c;position:relative}.th-t::after{content:"";position:absolute;left:50%;top:18%;transform:translateX(-50%);border-left:.9em solid transparent;border-right:.9em solid transparent;border-bottom:1.7em solid #c3b0e6}
+
+  .dim{color:var(--dim)}.dimmer{color:var(--dimmer)}.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+  .cyan{color:var(--cyan)}.violet{color:var(--violet)}
+  b.num2{font-variant-numeric:tabular-nums}
+
+  svg.i{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  svg.i.lg{width:17px;height:17px} svg.i.xl{width:22px;height:22px}
+
+  .barbg{flex:1;height:5px;border-radius:3px;background:#0a0a11;border:1px solid var(--border);overflow:hidden;display:inline-block;vertical-align:middle}
+  .bar{height:100%;background:var(--accent);display:block}
+
+  .cm{display:grid;gap:1px;font-size:10px}
+  .cm div{padding:3px 2px;text-align:center;border-radius:2px}
+  .cm .hd{color:var(--dim)}
+  .cm .hit{background:rgba(74,222,128,.26);color:#c6f6d5}
+  .cm .m0{background:#12121a;color:var(--dimmer)}
+  .cm .m1{background:rgba(248,113,113,.2);color:#f8bdbd}
+  .cm .m2{background:rgba(248,113,113,.4);color:#ffd5d5}
+
+  .plot{background:#0a0a11;border:1px solid var(--border);border-radius:4px;position:relative;overflow:hidden}
+  .plot svg{position:absolute;inset:0;width:100%;height:100%}
+  .plot .cap{position:absolute;right:6px;top:4px;color:var(--dim);font-size:9.5px}
+  .plot .cap2{position:absolute;left:6px;top:4px;color:var(--dim);font-size:9.5px}
+
+  .log{font-size:10px;line-height:1.75;color:var(--dim)}
+  .log b{color:var(--dimmer);font-weight:400}
+  .log .ok{color:var(--good)}.log .wr{color:var(--warn)}.log .er{color:var(--bad)}.log .in{color:var(--cyan)}
+
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;font-size:10.5px}
+  .kv span:nth-child(odd){color:var(--dim)}
+  .kv span:nth-child(even){text-align:right;font-variant-numeric:tabular-nums}
+
+  .metric{display:flex;flex-direction:column}
+  .metric .k{color:var(--dim);font-size:9.5px;text-transform:uppercase;letter-spacing:.07em}
+  .metric .v{font-size:23px;font-weight:600;font-family:var(--sans);letter-spacing:-.02em;line-height:1.2}
+  .metric .d{font-size:9.5px;color:var(--dimmer)}
+
+  /* design 1 rail */
+  .rail{width:50px;background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;align-items:center;padding:7px 0;gap:3px}
+  .rail a{width:36px;height:34px;border-radius:6px;color:var(--dim);display:flex;align-items:center;justify-content:center;position:relative}
+  .rail a.on{color:var(--accent);background:var(--accent-bg)}
+  .rail a.on::before{content:"";position:absolute;left:-7px;top:7px;bottom:7px;width:3px;border-radius:0 3px 3px 0;background:var(--accent)}
+  .rail a .bdg{position:absolute;top:2px;right:2px;background:var(--bad);color:#fff;border-radius:6px;font-size:8px;padding:0 3px;line-height:11px}
+  .rail .gap{flex:1}
+
+  /* tabs */
+  .tabs{display:flex;background:var(--panel2);border-bottom:1px solid var(--border);flex:none}
+  .tabs div{padding:4px 10px;color:var(--dim);display:flex;align-items:center;gap:5px;border-right:1px solid var(--border);font-size:10.5px}
+  .tabs div.on{background:var(--panel);color:var(--text);box-shadow:inset 0 -2px 0 var(--accent)}
+  .tabs .x{color:var(--dimmer);margin-left:3px}
+
+  .ctabs{display:flex;gap:2px;padding:6px 9px 0;border-bottom:1px solid var(--border);flex:none;background:var(--panel2)}
+  .ctabs div{padding:5px 11px;color:var(--dim);display:flex;align-items:center;gap:5px;border-radius:4px 4px 0 0;font-size:10.5px}
+  .ctabs div.on{background:var(--page);color:var(--text);border:1px solid var(--border);border-bottom-color:var(--page);margin-bottom:-1px}
+
+  /* wizard */
+  .steps{display:flex;align-items:center;padding:12px 18px 10px;background:var(--panel);border-bottom:1px solid var(--border);flex:none}
+  .step{display:flex;align-items:center;gap:7px;color:var(--dimmer);font-size:10.5px}
+  .step .bub{width:25px;height:25px;border-radius:50%;border:1.5px solid var(--border2);display:flex;align-items:center;justify-content:center;background:var(--panel)}
+  .step.done .bub{border-color:var(--good);color:var(--good)}.step.done{color:var(--dim)}
+  .step.on .bub{border-color:var(--accent);background:var(--accent);color:#05070d}.step.on{color:var(--text);font-weight:600}
+  .step .st{display:flex;flex-direction:column;line-height:1.35}
+  .step .st small{color:var(--dimmer);font-size:9.5px}
+  .conn{flex:1;height:1.5px;background:var(--border2);margin:0 9px}
+  .conn.done{background:var(--good)}
+
+  .grp{margin-bottom:9px}
+  .gh{display:flex;align-items:center;gap:6px;color:var(--text);font-weight:600;font-size:10px;letter-spacing:.05em;text-transform:uppercase;padding:3px 2px 5px;border-bottom:1px solid var(--border);margin-bottom:6px}
+  .gh .car{margin-left:auto;color:var(--dimmer);font-size:8px}
+
+  .tile{background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:9px 11px;position:relative;overflow:hidden}
+  .tile .ic{position:absolute;right:9px;top:9px;color:#33333f}
+
+  footer{max-width:1320px;margin:0 auto;padding:36px 24px 80px;color:var(--dimmer);font-size:13px;border-top:1px solid var(--border)}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute"><defs>
+  <g id="i-folder"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></g>
+  <g id="i-image"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5L5 20"/></g>
+  <g id="i-play"><path d="M6 4l14 8-14 8z"/></g>
+  <g id="i-chart"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></g>
+  <g id="i-save"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></g>
+  <g id="i-gear"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></g>
+  <g id="i-brain"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-1 5.6V16a3 3 0 0 0 4 2.8V20h2V4z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 1 5.6V16a3 3 0 0 1-4 2.8V20h-2"/></g>
+  <g id="i-puzzle"><path d="M10 3h4v3a2 2 0 1 0 4 0h3v4h-3a2 2 0 1 0 0 4h3v4h-4v-3a2 2 0 1 0-4 0v3H6v-4H3v-4h3a2 2 0 1 0 0-4H3V6h3V3z"/></g>
+  <g id="i-target"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4"/></g>
+  <g id="i-scale"><path d="M12 3v18M6 7h12M4 12l2-5 2 5a2.5 2.5 0 0 1-4 0zM16 12l2-5 2 5a2.5 2.5 0 0 1-4 0z"/></g>
+  <g id="i-clock"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></g>
+  <g id="i-xc"><circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/></g>
+  <g id="i-check"><path d="M4 12l5 5L20 6"/></g>
+  <g id="i-crop"><path d="M6 2v16h16M2 6h16v16"/></g>
+  <g id="i-layers"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 14l9 5 9-5"/></g>
+  <g id="i-cpu"><rect x="6" y="6" width="12" height="12" rx="1.5"/><path d="M10 2v4M14 2v4M10 18v4M14 18v4M2 10h4M2 14h4M18 10h4M18 14h4"/></g>
+  <g id="i-db"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></g>
+  <g id="i-stop"><rect x="6" y="6" width="12" height="12" rx="2"/></g>
+  <g id="i-term"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 9l3 3-3 3M12 15h5"/></g>
+  <g id="i-hist"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v4h4"/><path d="M12 8v4l3 2"/></g>
+  <g id="i-flask"><path d="M9 3h6M10 3v6L5 19a2 2 0 0 0 1.8 2h10.4A2 2 0 0 0 19 19l-5-10V3"/><path d="M7.5 15h9"/></g>
+  <g id="i-grid"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></g>
+  <g id="i-zap"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></g>
+  <g id="i-info"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></g>
+  <g id="i-filter"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></g>
+</defs></svg>
+
+<header>
+  <h1>Image Classification Lab — п'ять варіантів інтерфейсу</h1>
+  <p>Щільні макети з реальними даними проєкту: набір <code>hard</code> (210 зображень, 3 класи),
+     HOG + k-NN 96.2% ± 3.9 на 5-fold, повна матриця порівняння 33 рядки, заміри прискорення до 7.75×.
+     Кожен екран показує стільки інформації, скільки реально збирає ядро.</p>
+</header>
+
+<nav class="nav">
+  <a href="#d1">1 · Іконкова рейка</a>
+  <a href="#d2">2 · Докінг</a>
+  <a href="#d3">3 · Майстер</a>
+  <a href="#d4">4 · Рейка + полотно</a>
+  <a href="#d5">5 · Дашборд</a>
+</nav>
+
+<!-- ═══════════════ 1 ═══════════════ -->
+<section id="d1">
+  <div class="head"><span class="num">01</span><h2>Іконкова рейка</h2></div>
+  <p class="sub">Вузька смуга іконок ліворуч. Клік перемикає всю робочу область, і вона отримує весь простір —
+     тому на одному екрані вміщується і таблиця класів із мініатюрами, і статистика набору, і розподіл розмірів, і журнал завантаження.</p>
+
+  <div class="win"><div class="titlebar"><span class="sq"></span>Image Classification Lab — hard<span class="spacer"></span><span class="ctl">— □ ✕</span></div>
+  <div class="app">
+    <div class="menubar"><span class="on">File</span><span>Dataset</span><span>Experiment</span><span>Models</span><span>View</span><span>Help</span></div>
+
+    <div style="display:flex;flex:1;min-height:0">
+      <div class="rail">
+        <a class="on" title="Dataset"><svg class="i lg"><use href="#i-folder"/></svg></a>
+        <a title="Image"><svg class="i lg"><use href="#i-image"/></svg></a>
+        <a title="Train"><svg class="i lg"><use href="#i-play"/></svg></a>
+        <a title="Benchmark"><svg class="i lg"><use href="#i-grid"/></svg></a>
+        <a title="Analysis"><svg class="i lg"><use href="#i-chart"/></svg><span class="bdg">8</span></a>
+        <a title="Models"><svg class="i lg"><use href="#i-save"/></svg></a>
+        <a title="Log"><svg class="i lg"><use href="#i-term"/></svg></a>
+        <span class="gap"></span>
+        <a title="Settings"><svg class="i lg"><use href="#i-gear"/></svg></a>
+      </div>
+
+      <div style="flex:1;display:flex;flex-direction:column;min-width:0;padding:9px;gap:8px">
+
+        <div class="toolbar" style="border:1px solid var(--border);border-radius:5px;background:var(--panel)">
+          <span class="btn primary"><svg class="i"><use href="#i-folder"/></svg> Load folder…</span>
+          <span class="btn"><svg class="i"><use href="#i-hist"/></svg> Recent ▾</span>
+          <span class="btn ghost">Reload</span>
+          <span class="sep"></span>
+          <span class="dim">Size</span><span class="field" style="width:62px">32 px<span class="caret">▾</span></span>
+          <span class="chk"></span><span class="dim">Greyscale</span>
+          <span class="chk on"></span><span class="dim">Equalise</span>
+          <span class="chk"></span><span class="dim">Augment</span>
+          <span class="sep"></span>
+          <span class="dim">Split</span><span class="field" style="width:70px">5-fold<span class="caret">▾</span></span>
+          <span class="dim">Seed</span><span class="field" style="width:44px">42</span>
+          <span class="grow"></span>
+          <span class="dim">D:\datasets\hard</span>
+        </div>
+
+        <div style="display:flex;gap:8px;flex:1;min-height:0">
+
+          <div class="panel" style="flex:1.35">
+            <div class="ph"><svg class="i"><use href="#i-grid"/></svg> Classes
+              <span class="r"><span class="dim">sort</span><span class="btn sm">name ▾</span></span></div>
+            <div class="pb tight scroll">
+              <table class="t">
+                <tr><th style="width:46px"></th><th>Class</th><th class="n">Images</th><th class="n">Train</th><th class="n">Test</th>
+                    <th class="n">Avg px</th><th class="n">Min</th><th class="n">Max</th><th style="width:88px">Share</th><th class="n">MB</th></tr>
+                <tr><td><span class="thumb th-c" style="width:36px;height:36px;font-size:36px"></span></td>
+                    <td><span class="sw sw-c"></span>circle</td><td class="n">70</td><td class="n">56</td><td class="n">14</td>
+                    <td class="n">48×48</td><td class="n">48</td><td class="n">48</td>
+                    <td><span class="barbg"><span class="bar" style="width:100%"></span></span></td><td class="n">0.21</td></tr>
+                <tr><td><span class="thumb th-s" style="width:36px;height:36px;font-size:36px"></span></td>
+                    <td><span class="sw sw-s"></span>square</td><td class="n">70</td><td class="n">56</td><td class="n">14</td>
+                    <td class="n">48×48</td><td class="n">48</td><td class="n">48</td>
+                    <td><span class="barbg"><span class="bar" style="width:100%"></span></span></td><td class="n">0.21</td></tr>
+                <tr><td><span class="thumb th-t" style="width:36px;height:36px;font-size:36px"></span></td>
+                    <td><span class="sw sw-t"></span>triangle</td><td class="n">70</td><td class="n">56</td><td class="n">14</td>
+                    <td class="n">48×48</td><td class="n">48</td><td class="n">48</td>
+                    <td><span class="barbg"><span class="bar" style="width:100%"></span></span></td><td class="n">0.21</td></tr>
+                <tr style="border-top:1px solid var(--border2)"><td></td><td class="dim">total</td><td class="n">210</td><td class="n">168</td><td class="n">42</td>
+                    <td class="n dim">—</td><td class="n dim">—</td><td class="n dim">—</td><td></td><td class="n">0.63</td></tr>
+              </table>
+
+              <div style="padding:9px;border-top:1px solid var(--border)">
+                <div class="row"><svg class="i good"><use href="#i-check"/></svg><span class="dim">Classes are balanced (70 / 70 / 70)</span></div>
+                <div class="row"><svg class="i warn"><use href="#i-info"/></svg><span class="warn">1 file skipped</span>
+                  <span class="dim">circle/broken.png — not a recognised image</span><span class="grow"></span><span class="btn sm ghost">show</span></div>
+              </div>
+
+              <div style="padding:0 9px 9px">
+                <div class="dim" style="margin-bottom:5px">Preprocessing chain applied to every sample</div>
+                <div class="row" style="flex-wrap:wrap;gap:4px">
+                  <span class="btn sm">decode PNG</span><span class="dimmer">→</span>
+                  <span class="btn sm">force 3 ch</span><span class="dimmer">→</span>
+                  <span class="btn sm">bilinear 48→32</span><span class="dimmer">→</span>
+                  <span class="btn sm">equalise hist</span><span class="dimmer">→</span>
+                  <span class="btn sm primary">3072 floats</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div style="width:262px;display:flex;flex-direction:column;gap:8px">
+            <div class="panel" style="flex:none">
+              <div class="ph"><svg class="i"><use href="#i-info"/></svg> Dataset summary</div>
+              <div class="pb">
+                <div class="kv">
+                  <span>Root</span><span>hard</span>
+                  <span>Images</span><span>210</span>
+                  <span>Classes</span><span>3</span>
+                  <span>Skipped</span><span class="warn">1</span>
+                  <span>Input</span><span>32 × 32 × 3</span>
+                  <span>Features / image</span><span>3 072</span>
+                  <span>Matrix</span><span>210 × 3 072</span>
+                  <span>In memory</span><span>2.46 MB</span>
+                  <span>On disk</span><span>1.84 MB</span>
+                  <span>Load time</span><span>214 ms</span>
+                  <span>Threads used</span><span>12</span>
+                  <span>Cache</span><span class="good">hit</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel" style="flex:none">
+              <div class="ph"><svg class="i"><use href="#i-chart"/></svg> Intensity histogram</div>
+              <div class="pb">
+                <div class="plot" style="height:64px">
+                  <svg viewBox="0 0 240 64" preserveAspectRatio="none">
+                    <g fill="#4d8dfc" opacity=".75">
+                      <rect x="4" y="30" width="6" height="34"/><rect x="12" y="18" width="6" height="46"/>
+                      <rect x="20" y="10" width="6" height="54"/><rect x="28" y="22" width="6" height="42"/>
+                      <rect x="36" y="38" width="6" height="26"/><rect x="44" y="46" width="6" height="18"/>
+                      <rect x="52" y="52" width="6" height="12"/><rect x="60" y="55" width="6" height="9"/>
+                      <rect x="68" y="56" width="6" height="8"/><rect x="76" y="57" width="6" height="7"/>
+                      <rect x="84" y="56" width="6" height="8"/><rect x="92" y="55" width="6" height="9"/>
+                      <rect x="100" y="54" width="6" height="10"/><rect x="108" y="52" width="6" height="12"/>
+                      <rect x="116" y="50" width="6" height="14"/><rect x="124" y="47" width="6" height="17"/>
+                      <rect x="132" y="44" width="6" height="20"/><rect x="140" y="40" width="6" height="24"/>
+                      <rect x="148" y="36" width="6" height="28"/><rect x="156" y="30" width="6" height="34"/>
+                      <rect x="164" y="24" width="6" height="40"/><rect x="172" y="17" width="6" height="47"/>
+                      <rect x="180" y="12" width="6" height="52"/><rect x="188" y="16" width="6" height="48"/>
+                      <rect x="196" y="26" width="6" height="38"/><rect x="204" y="36" width="6" height="28"/>
+                      <rect x="212" y="46" width="6" height="18"/><rect x="220" y="54" width="6" height="10"/>
+                      <rect x="228" y="59" width="6" height="5"/>
+                    </g>
+                  </svg>
+                  <span class="cap2">0</span><span class="cap">255</span>
+                </div>
+                <div class="row dim" style="margin-top:6px;font-size:10px">
+                  <span>mean 104.8</span><span>·</span><span>sd 71.2</span><span>·</span><span>bimodal</span></div>
+              </div>
+            </div>
+
+            <div class="panel" style="flex:1;min-height:0">
+              <div class="ph"><svg class="i"><use href="#i-term"/></svg> Log</div>
+              <div class="pb log">
+                <div><b>23:31:02</b> <span class="in">scan</span> found 3 class folders</div>
+                <div><b>23:31:02</b> <span class="in">read</span> 211 candidate files</div>
+                <div><b>23:31:02</b> <span class="wr">skip</span> circle/broken.png</div>
+                <div><b>23:31:02</b> <span class="in">proc</span> resize 48→32, 12 threads</div>
+                <div><b>23:31:02</b> <span class="ok">done</span> 210 samples in 214 ms</div>
+                <div><b>23:31:02</b> <span class="in">cache</span> wrote 2.46 MB</div>
+                <div><b>23:31:05</b> <span class="in">split</span> 5-fold stratified, seed 42</div>
+                <div><b>23:31:05</b> <span class="ok">ok</span> 168 train / 42 test per fold</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="status">
+      <i><svg class="i"><use href="#i-folder"/></svg> hard · 210 · 3 cls</i>
+      <i><svg class="i"><use href="#i-puzzle"/></svg> HOG · 324 f</i>
+      <i><svg class="i"><use href="#i-brain"/></svg> k-NN k=3 euclid</i>
+      <i><svg class="i good"><use href="#i-target"/></svg> 96.2%</i>
+      <i><svg class="i"><use href="#i-cpu"/></svg> 12 threads · 34%</i>
+      <i><svg class="i"><use href="#i-db"/></svg> 48 MB</i>
+      <span class="sp"></span>
+      <i style="border:none">ready · last run 1.6 s ago</i>
+    </div>
+  </div></div>
+
+  <div class="verdict">
+    <div class="plus"><b>За</b><p>Кожен режим отримує весь екран, тому може показати максимум деталей: таблиця класів із мініатюрами й розбиттям, ланцюг препроцесингу, гістограма яскравості, журнал. Статус-рядок тримає контекст при перемиканні.</p></div>
+    <div class="minus"><b>Проти</b><p>Порівняти результат навчання із зображенням можна лише перемиканням. Статус-рядок частково компенсує, але не повністю.</p></div>
+  </div>
+</section>
+
+<!-- ═══════════════ 2 ═══════════════ -->
+<section id="d2">
+  <div class="head"><span class="num">02</span><h2>Докінг</h2></div>
+  <p class="sub">Панелі-вкладки, які перетягуються й закріплюються будь-де. Сім панелей одночасно на екрані:
+     дані, зображення, навчання з живими кривими, повна матриця порівняння, аналіз помилок, моделі, журнал.</p>
+
+  <div class="win"><div class="titlebar"><span class="sq"></span>Image Classification Lab — hard — training MLP<span class="spacer"></span><span class="ctl">— □ ✕</span></div>
+  <div class="app">
+    <div class="menubar"><span class="on">File</span><span>Edit</span><span>Dataset</span><span>Experiment</span><span>Window</span><span>Help</span></div>
+    <div class="toolbar">
+      <span class="btn"><svg class="i"><use href="#i-folder"/></svg> Open</span>
+      <span class="btn primary"><svg class="i"><use href="#i-play"/></svg> Run</span>
+      <span class="btn"><svg class="i"><use href="#i-grid"/></svg> Benchmark</span>
+      <span class="btn ghost"><svg class="i"><use href="#i-stop"/></svg> Stop</span>
+      <span class="sep"></span>
+      <span class="field" style="width:104px"><svg class="i"><use href="#i-puzzle"/></svg>HOG<span class="caret">▾</span></span>
+      <span class="field" style="width:112px"><svg class="i"><use href="#i-brain"/></svg>MLP<span class="caret">▾</span></span>
+      <span class="sep"></span>
+      <span class="chk on"></span><span class="dim">5-fold</span>
+      <span class="dim" style="margin-left:6px">seed</span><span class="field" style="width:42px">42</span>
+      <span class="dim" style="margin-left:6px">threads</span><span class="field" style="width:36px">12</span>
+      <span class="grow"></span>
+      <span class="btn ghost"><svg class="i"><use href="#i-save"/></svg> Export CSV</span>
+      <span class="btn ghost"><svg class="i"><use href="#i-gear"/></svg></span>
+    </div>
+
+    <div style="display:flex;flex:1;min-height:0">
+
+      <div style="width:250px;display:flex;flex-direction:column;border-right:1px solid var(--border);min-height:0">
+        <div class="tabs"><div class="on"><svg class="i"><use href="#i-folder"/></svg> Dataset<span class="x">✕</span></div>
+                          <div><svg class="i"><use href="#i-hist"/></svg> Runs</div></div>
+        <div class="pb" style="border-bottom:1px solid var(--border);flex:none">
+          <div class="kv">
+            <span>Root</span><span>hard</span><span>Images</span><span>210</span>
+            <span>Classes</span><span>3</span><span>Input</span><span>32×32×3</span>
+            <span>Features</span><span>3 072</span><span>Skipped</span><span class="warn">1</span>
+          </div>
+        </div>
+        <div class="pb tight" style="flex:none;border-bottom:1px solid var(--border)">
+          <table class="t">
+            <tr><th></th><th>Class</th><th class="n">N</th><th class="n">Tr</th><th class="n">Te</th></tr>
+            <tr><td><span class="thumb th-c" style="width:22px;height:22px;font-size:22px"></span></td><td>circle</td><td class="n">70</td><td class="n">56</td><td class="n">14</td></tr>
+            <tr><td><span class="thumb th-s" style="width:22px;height:22px;font-size:22px"></span></td><td>square</td><td class="n">70</td><td class="n">56</td><td class="n">14</td></tr>
+            <tr><td><span class="thumb th-t" style="width:22px;height:22px;font-size:22px"></span></td><td>triangle</td><td class="n">70</td><td class="n">56</td><td class="n">14</td></tr>
+          </table>
+        </div>
+        <div class="tabs"><div class="on"><svg class="i"><use href="#i-save"/></svg> Models<span class="x">✕</span></div></div>
+        <div class="pb tight scroll">
+          <table class="t">
+            <tr><th>Name</th><th>Model</th><th class="n">Acc</th><th class="n">KB</th></tr>
+            <tr class="hl"><td>hog-knn</td><td class="dim">k-NN</td><td class="n good">96.2</td><td class="n">213</td></tr>
+            <tr><td>hog-mlp</td><td class="dim">MLP</td><td class="n">87.6</td><td class="n">82</td></tr>
+            <tr><td>hog-bayes</td><td class="dim">Bayes</td><td class="n">87.6</td><td class="n">7.6</td></tr>
+            <tr><td>pca-knn</td><td class="dim">k-NN</td><td class="n">69.0</td><td class="n">21.7</td></tr>
+            <tr><td>raw-cnn</td><td class="dim">CNN</td><td class="n">57.1</td><td class="n">17.4</td></tr>
+          </table>
+        </div>
+      </div>
+
+      <div style="flex:1;display:flex;flex-direction:column;min-width:0">
+        <div style="display:flex;flex:1;min-height:0;border-bottom:1px solid var(--border)">
+
+          <div style="width:228px;display:flex;flex-direction:column;border-right:1px solid var(--border)">
+            <div class="tabs"><div class="on"><svg class="i"><use href="#i-image"/></svg> Image<span class="x">✕</span></div>
+                              <div><svg class="i"><use href="#i-crop"/></svg> Crop</div></div>
+            <div class="pb">
+              <div style="width:100%;height:118px;border-radius:4px;border:1px solid var(--border);background:radial-gradient(circle at 47% 50%,#eaa8a8 0 38%,#23232c 39%);margin-bottom:6px"></div>
+              <div class="kv" style="margin-bottom:7px">
+                <span>File</span><span>000.png</span><span>Source</span><span>48×48×3</span>
+                <span>Model sees</span><span>32×32×3</span><span>Selection</span><span>—</span>
+              </div>
+              <div class="dim" style="margin-bottom:4px">Prediction · k-NN on HOG</div>
+              <div class="row" style="margin-bottom:3px"><span class="grow good">circle</span><span class="n">0.92</span></div>
+              <div class="barbg" style="margin-bottom:5px"><span class="bar" style="width:92%;background:var(--good)"></span></div>
+              <div class="row" style="margin-bottom:3px"><span class="grow dim">triangle</span><span class="n dim">0.06</span></div>
+              <div class="barbg" style="margin-bottom:5px"><span class="bar" style="width:6%"></span></div>
+              <div class="row" style="margin-bottom:3px"><span class="grow dim">square</span><span class="n dim">0.02</span></div>
+              <div class="barbg"><span class="bar" style="width:2%"></span></div>
+            </div>
+          </div>
+
+          <div style="flex:1;display:flex;flex-direction:column;min-width:0">
+            <div class="tabs"><div class="on"><svg class="i"><use href="#i-play"/></svg> Training<span class="x">✕</span></div>
+                              <div><svg class="i"><use href="#i-flask"/></svg> Hyperparameters</div></div>
+            <div class="pb" style="display:flex;gap:9px;min-height:0">
+              <div style="width:186px">
+                <div class="row"><span class="label">Layers</span><span class="field" style="width:44px">64</span><span class="field" style="width:44px">32</span></div>
+                <div class="row"><span class="label">Activation</span><span class="field grow">ReLU<span class="caret">▾</span></span></div>
+                <div class="row"><span class="label">Rate</span><span class="slider"><s style="width:42%"></s><i style="left:39%"></i></span><span class="n" style="width:38px">0.050</span></div>
+                <div class="row"><span class="label">Epochs</span><span class="slider"><s style="width:30%"></s><i style="left:27%"></i></span><span class="n" style="width:38px">60</span></div>
+                <div class="row"><span class="label">Batch</span><span class="slider"><s style="width:25%"></s><i style="left:22%"></i></span><span class="n" style="width:38px">32</span></div>
+                <div class="row"><span class="label">L2</span><span class="slider"><s style="width:12%"></s><i style="left:9%"></i></span><span class="n" style="width:38px">1e-4</span></div>
+                <div style="border-top:1px solid var(--border);margin:7px 0 6px"></div>
+                <div class="kv">
+                  <span>Parameters</span><span>199 811</span>
+                  <span>Epoch</span><span>41 / 60</span>
+                  <span>Elapsed</span><span>18.4 s</span>
+                  <span>ETA</span><span>8.6 s</span>
+                  <span>ms / epoch</span><span>449</span>
+                  <span>Train acc</span><span class="good">0.917</span>
+                  <span>Loss</span><span>0.184</span>
+                  <span>Δ loss</span><span class="good">−0.006</span>
+                </div>
+              </div>
+
+              <div style="flex:1;display:flex;flex-direction:column;gap:6px;min-width:0">
+                <div class="plot" style="flex:1">
+                  <svg viewBox="0 0 320 78" preserveAspectRatio="none">
+                    <g stroke="#1e1e28" stroke-width="1"><path d="M0 20h320M0 40h320M0 60h320"/></g>
+                    <polyline points="0,5 12,19 24,29 36,36 48,41 60,45 72,48 84,51 96,53 108,55 120,57 132,58 144,60 156,61 168,62 180,63 192,64 204,64 216,65 228,66 240,66"
+                              fill="none" stroke="#4d8dfc" stroke-width="1.7"/>
+                  </svg>
+                  <span class="cap2 dim">cross-entropy loss</span><span class="cap">0.184</span>
+                </div>
+                <div class="plot" style="flex:1">
+                  <svg viewBox="0 0 320 78" preserveAspectRatio="none">
+                    <g stroke="#1e1e28" stroke-width="1"><path d="M0 20h320M0 40h320M0 60h320"/></g>
+                    <polyline points="0,70 12,58 24,48 36,41 48,35 60,31 72,28 84,25 96,23 108,21 120,19 132,18 144,17 156,16 168,15 180,14 192,14 204,13 216,13 228,12 240,12"
+                              fill="none" stroke="#4ade80" stroke-width="1.7"/>
+                  </svg>
+                  <span class="cap2 dim">train accuracy</span><span class="cap good">0.917</span>
+                </div>
+                <div class="row">
+                  <span class="barbg" style="height:7px"><span class="bar" style="width:68%"></span></span>
+                  <span class="dim">68%</span>
+                  <span class="btn ghost sm"><svg class="i"><use href="#i-stop"/></svg> Stop</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div style="height:246px;display:flex;min-height:0">
+          <div style="flex:1.5;display:flex;flex-direction:column;border-right:1px solid var(--border);min-width:0">
+            <div class="tabs"><div class="on"><svg class="i"><use href="#i-grid"/></svg> Benchmark<span class="x">✕</span></div>
+                              <div><svg class="i"><use href="#i-chart"/></svg> Analysis</div>
+                              <div><svg class="i"><use href="#i-cpu"/></svg> Scaling</div></div>
+            <div class="pb tight scroll">
+              <table class="t">
+                <tr><th>Features</th><th>Classifier</th><th class="n">Acc</th><th class="n">±</th><th class="n">F1</th>
+                    <th class="n">Fit ms</th><th class="n">Pred ms</th><th class="n">KB</th><th style="width:70px"></th></tr>
+                <tr class="hl"><td>HOG</td><td>k-NN</td><td class="n good">0.962</td><td class="n dim">.039</td><td class="n">0.962</td><td class="n">0.3</td><td class="n">8.8</td><td class="n">213</td><td><span class="barbg"><span class="bar" style="width:96%;background:var(--good)"></span></span></td></tr>
+                <tr><td>HOG</td><td>MLP</td><td class="n">0.876</td><td class="n dim">.018</td><td class="n">0.875</td><td class="n">2397</td><td class="n">3.5</td><td class="n">82</td><td><span class="barbg"><span class="bar" style="width:88%"></span></span></td></tr>
+                <tr><td>HOG</td><td>Naive Bayes</td><td class="n">0.876</td><td class="n dim">.066</td><td class="n">0.873</td><td class="n">0.3</td><td class="n">0.9</td><td class="n">7.6</td><td><span class="barbg"><span class="bar" style="width:88%"></span></span></td></tr>
+                <tr><td>HOG</td><td>Random forest</td><td class="n">0.814</td><td class="n dim">.053</td><td class="n">0.813</td><td class="n">18</td><td class="n">0.9</td><td class="n">57</td><td><span class="barbg"><span class="bar" style="width:81%"></span></span></td></tr>
+                <tr><td>HOG</td><td>Softmax</td><td class="n">0.781</td><td class="n dim">.044</td><td class="n">0.776</td><td class="n">127</td><td class="n">0.2</td><td class="n">3.8</td><td><span class="barbg"><span class="bar" style="width:78%"></span></span></td></tr>
+                <tr><td>HOG</td><td>Decision tree</td><td class="n">0.710</td><td class="n dim">.076</td><td class="n">0.706</td><td class="n">72</td><td class="n">0.1</td><td class="n">2.0</td><td><span class="barbg"><span class="bar" style="width:71%"></span></span></td></tr>
+                <tr><td>HOG</td><td>Nearest centroid</td><td class="n">0.676</td><td class="n dim">.065</td><td class="n">0.678</td><td class="n">0.1</td><td class="n">0.2</td><td class="n">3.8</td><td><span class="barbg"><span class="bar" style="width:68%"></span></span></td></tr>
+                <tr><td>HOG</td><td>Linear SVM</td><td class="n">0.667</td><td class="n dim">.067</td><td class="n">0.640</td><td class="n">143</td><td class="n">0.2</td><td class="n">3.8</td><td><span class="barbg"><span class="bar" style="width:67%"></span></span></td></tr>
+                <tr><td>PCA</td><td>k-NN</td><td class="n">0.690</td><td class="n dim">.040</td><td class="n">0.692</td><td class="n">0.1</td><td class="n">2.2</td><td class="n">21.7</td><td><span class="barbg"><span class="bar" style="width:69%"></span></span></td></tr>
+                <tr><td>PCA</td><td>MLP</td><td class="n">0.667</td><td class="n dim">.052</td><td class="n">0.656</td><td class="n">231</td><td class="n">3.0</td><td class="n">9.0</td><td><span class="barbg"><span class="bar" style="width:67%"></span></span></td></tr>
+                <tr><td>Raw pixels</td><td>k-NN</td><td class="n">0.681</td><td class="n dim">.058</td><td class="n">0.681</td><td class="n">3.2</td><td class="n">14.3</td><td class="n">2017</td><td><span class="barbg"><span class="bar" style="width:68%"></span></span></td></tr>
+                <tr><td>Raw pixels</td><td>MLP</td><td class="n">0.657</td><td class="n dim">.036</td><td class="n">0.662</td><td class="n">22590</td><td class="n">6.6</td><td class="n">769</td><td><span class="barbg"><span class="bar" style="width:66%"></span></span></td></tr>
+                <tr><td>Raw pixels</td><td>CNN</td><td class="n">0.571</td><td class="n dim">.026</td><td class="n">0.550</td><td class="n">21999</td><td class="n">57.7</td><td class="n">17.4</td><td><span class="barbg"><span class="bar" style="width:57%"></span></span></td></tr>
+                <tr><td>Colour hist.</td><td>Random forest</td><td class="n">0.581</td><td class="n dim">.051</td><td class="n">0.569</td><td class="n">11</td><td class="n">1.1</td><td class="n">75</td><td><span class="barbg"><span class="bar" style="width:58%"></span></span></td></tr>
+                <tr><td class="dimmer" colspan="9">… 19 more rows · 33 total</td></tr>
+              </table>
+            </div>
+          </div>
+
+          <div style="width:244px;display:flex;flex-direction:column">
+            <div class="tabs"><div class="on"><svg class="i"><use href="#i-term"/></svg> Log<span class="x">✕</span></div></div>
+            <div class="pb log">
+              <div><b>23:34:11</b> <span class="in">fit</span> MLP 3072→64→32→3</div>
+              <div><b>23:34:11</b> <span class="in">init</span> He, seed 1, 199811 params</div>
+              <div><b>23:34:12</b> <span class="in">ep 10</span> loss 0.612 acc 0.714</div>
+              <div><b>23:34:16</b> <span class="in">ep 20</span> loss 0.371 acc 0.833</div>
+              <div><b>23:34:21</b> <span class="in">ep 30</span> loss 0.246 acc 0.887</div>
+              <div><b>23:34:25</b> <span class="in">ep 40</span> loss 0.190 acc 0.914</div>
+              <div><b>23:34:26</b> <span class="wr">warn</span> Δloss &lt; 1e-3 for 6 epochs</div>
+              <div><b>23:34:26</b> <span class="dim">hint</span> consider stopping early</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="status">
+      <i><svg class="i"><use href="#i-folder"/></svg> hard · 210 · 3 cls</i>
+      <i><svg class="i"><use href="#i-puzzle"/></svg> HOG 324 f</i>
+      <i><svg class="i"><use href="#i-brain"/></svg> MLP 64·32 · lr 0.05</i>
+      <i><svg class="i cyan"><use href="#i-play"/></svg> epoch 41/60 · ETA 8.6 s</i>
+      <i><svg class="i"><use href="#i-cpu"/></svg> 12 thr · 91%</i>
+      <i><svg class="i"><use href="#i-db"/></svg> 112 MB</i>
+      <span class="sp"></span>
+      <i style="border:none">MSVC 14.51 · Release · build 0ca71b0</i>
+    </div>
+  </div></div>
+
+  <div class="verdict">
+    <div class="plus"><b>За</b><p>Найбільша щільність із усіх: сім панелей одночасно, видно навчання й таблицю порівняння разом. Користувач сам вирішує, що тримати на виду, розкладка зберігається.</p></div>
+    <div class="minus"><b>Проти</b><p>Зміна залежності на гілку <code>docking</code>, найбільший обсяг роботи. Початкову розкладку треба будувати кодом, інакше на першому запуску порожньо.</p></div>
+  </div>
+</section>
+
+<!-- ═══════════════ 3 ═══════════════ -->
+<section id="d3">
+  <div class="head"><span class="num">03</span><h2>Майстер із кроками</h2></div>
+  <p class="sub">Лінійний рух від даних до збереженої моделі. Щільність тримається за рахунок бічної колонки
+     підсумку: усе, що налаштовано на попередніх кроках, лишається на виду, а поточний крок показує повний набір параметрів і живі криві.</p>
+
+  <div class="win"><div class="titlebar"><span class="sq"></span>Image Classification Lab — step 3 of 5<span class="spacer"></span><span class="ctl">— □ ✕</span></div>
+  <div class="app">
+    <div class="steps">
+      <div class="step done"><span class="bub"><svg class="i"><use href="#i-check"/></svg></span>
+        <span class="st">Data<small>hard · 210 · 3</small></span></div>
+      <span class="conn done"></span>
+      <div class="step done"><span class="bub"><svg class="i"><use href="#i-check"/></svg></span>
+        <span class="st">Features<small>HOG · 324</small></span></div>
+      <span class="conn done"></span>
+      <div class="step on"><span class="bub"><svg class="i"><use href="#i-play"/></svg></span>
+        <span class="st">Train<small>MLP · epoch 41/60</small></span></div>
+      <span class="conn"></span>
+      <div class="step"><span class="bub"><svg class="i"><use href="#i-chart"/></svg></span>
+        <span class="st">Results<small>pending</small></span></div>
+      <span class="conn"></span>
+      <div class="step"><span class="bub"><svg class="i"><use href="#i-save"/></svg></span>
+        <span class="st">Save<small>pending</small></span></div>
+    </div>
+
+    <div style="display:flex;flex:1;min-height:0">
+
+      <div style="flex:1;display:flex;flex-direction:column;min-width:0;padding:11px 14px;gap:9px">
+        <div style="display:flex;gap:9px;flex:none">
+          <div class="panel" style="flex:1">
+            <div class="ph"><svg class="i"><use href="#i-brain"/></svg> Architecture</div>
+            <div class="pb">
+              <div class="row"><span class="label">Classifier</span><span class="field grow">MLP<span class="caret">▾</span></span></div>
+              <div class="row"><span class="label">Hidden</span><span class="field" style="width:52px">64</span>
+                <span class="field" style="width:52px">32</span><span class="dim">neurons</span></div>
+              <div class="row"><span class="label">Activation</span><span class="field grow">ReLU<span class="caret">▾</span></span></div>
+              <div class="row"><span class="label">Output</span><span class="dim">softmax · 3 classes</span></div>
+              <div style="border-top:1px solid var(--border);margin:7px 0 6px"></div>
+              <div class="kv">
+                <span>3072 → 64</span><span>196 672 w</span>
+                <span>64 → 32</span><span>2 080 w</span>
+                <span>32 → 3</span><span>99 w</span>
+                <span>Total parameters</span><span>199 811</span>
+                <span>Model size</span><span>781 KB</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel" style="flex:1">
+            <div class="ph"><svg class="i"><use href="#i-gear"/></svg> Optimisation</div>
+            <div class="pb">
+              <div class="row"><span class="label">Rate</span><span class="slider"><s style="width:42%"></s><i style="left:39%"></i></span><span class="n" style="width:40px">0.050</span></div>
+              <div class="row"><span class="label">Epochs</span><span class="slider"><s style="width:30%"></s><i style="left:27%"></i></span><span class="n" style="width:40px">60</span></div>
+              <div class="row"><span class="label">Batch</span><span class="slider"><s style="width:25%"></s><i style="left:22%"></i></span><span class="n" style="width:40px">32</span></div>
+              <div class="row"><span class="label">L2</span><span class="slider"><s style="width:12%"></s><i style="left:9%"></i></span><span class="n" style="width:40px">1e-4</span></div>
+              <div class="row"><span class="label">Seed</span><span class="field" style="width:56px">42</span>
+                <span class="chk on"></span><span class="dim">5-fold CV</span></div>
+              <div style="border-top:1px solid var(--border);margin:7px 0 6px"></div>
+              <div class="kv">
+                <span>Batches / epoch</span><span>6</span>
+                <span>Updates so far</span><span>246</span>
+                <span>ms / epoch</span><span>449</span>
+                <span>Elapsed</span><span>18.4 s</span>
+                <span>ETA</span><span>8.6 s</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel" style="flex:1;min-height:0">
+          <div class="ph"><svg class="i"><use href="#i-chart"/></svg> Training progress
+            <span class="r"><span class="dim">epoch</span><b class="num2">41 / 60</b>
+              <span class="btn ghost sm"><svg class="i"><use href="#i-stop"/></svg> Stop</span></span></div>
+          <div class="pb" style="display:flex;gap:9px;min-height:0">
+            <div style="flex:1;display:flex;flex-direction:column;gap:6px;min-width:0">
+              <div class="plot" style="flex:1">
+                <svg viewBox="0 0 400 100" preserveAspectRatio="none">
+                  <g stroke="#1c1c26" stroke-width="1"><path d="M0 25h400M0 50h400M0 75h400"/></g>
+                  <polyline points="0,6 15,24 30,37 45,46 60,53 75,58 90,62 105,65 120,68 135,70 150,72 165,73 180,75 195,76 210,77 225,78 240,79 255,79 270,80 285,81 300,81"
+                            fill="none" stroke="#4d8dfc" stroke-width="1.8"/>
+                </svg>
+                <span class="cap2 dim">loss</span><span class="cap">0.184 · Δ −0.006</span>
+              </div>
+              <div class="plot" style="flex:1">
+                <svg viewBox="0 0 400 100" preserveAspectRatio="none">
+                  <g stroke="#1c1c26" stroke-width="1"><path d="M0 25h400M0 50h400M0 75h400"/></g>
+                  <polyline points="0,92 15,76 30,63 45,54 60,46 75,41 90,37 105,33 120,30 135,28 150,26 165,24 180,23 195,22 210,21 225,20 240,19 255,18 270,18 285,17 300,17"
+                            fill="none" stroke="#4ade80" stroke-width="1.8"/>
+                </svg>
+                <span class="cap2 dim">train accuracy</span><span class="cap good">0.917</span>
+              </div>
+            </div>
+            <div style="width:186px" class="scroll">
+              <table class="t">
+                <tr><th class="n">Ep</th><th class="n">Loss</th><th class="n">Acc</th><th class="n">ms</th></tr>
+                <tr><td class="n dim">41</td><td class="n">0.184</td><td class="n good">0.917</td><td class="n dim">449</td></tr>
+                <tr><td class="n dim">40</td><td class="n">0.190</td><td class="n">0.914</td><td class="n dim">451</td></tr>
+                <tr><td class="n dim">39</td><td class="n">0.197</td><td class="n">0.911</td><td class="n dim">447</td></tr>
+                <tr><td class="n dim">38</td><td class="n">0.204</td><td class="n">0.905</td><td class="n dim">452</td></tr>
+                <tr><td class="n dim">37</td><td class="n">0.212</td><td class="n">0.899</td><td class="n dim">448</td></tr>
+                <tr><td class="n dim">36</td><td class="n">0.221</td><td class="n">0.899</td><td class="n dim">450</td></tr>
+                <tr><td class="n dim">35</td><td class="n">0.229</td><td class="n">0.893</td><td class="n dim">446</td></tr>
+                <tr><td class="n dim">34</td><td class="n">0.238</td><td class="n">0.887</td><td class="n dim">453</td></tr>
+                <tr><td class="n dim">33</td><td class="n">0.246</td><td class="n">0.887</td><td class="n dim">449</td></tr>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="row" style="flex:none;justify-content:flex-end;gap:8px">
+          <span class="dim grow"><svg class="i warn"><use href="#i-info"/></svg>
+            Δloss below 1e-3 for 6 epochs — training may have converged</span>
+          <span class="btn ghost">◀ Back to Features</span>
+          <span class="btn primary">Next: Results ▶</span>
+        </div>
+      </div>
+
+      <div style="width:240px;border-left:1px solid var(--border);background:var(--panel);display:flex;flex-direction:column;min-height:0">
+        <div class="ph"><svg class="i"><use href="#i-flask"/></svg> Experiment summary</div>
+        <div class="pb" style="overflow:hidden">
+          <div class="gh" style="margin-top:0"><svg class="i good"><use href="#i-check"/></svg> Step 1 — Data</div>
+          <div class="kv" style="margin-bottom:10px">
+            <span>Folder</span><span>hard</span><span>Images</span><span>210</span>
+            <span>Classes</span><span>3</span><span>Skipped</span><span class="warn">1</span>
+            <span>Input</span><span>32×32×3</span><span>Equalise</span><span class="good">on</span>
+            <span>Split</span><span>5-fold</span><span>Seed</span><span>42</span>
+          </div>
+
+          <div class="gh"><svg class="i good"><use href="#i-check"/></svg> Step 2 — Features</div>
+          <div class="kv" style="margin-bottom:10px">
+            <span>Method</span><span>HOG</span><span>Cells</span><span>8 × 8 px</span>
+            <span>Bins</span><span>9</span><span>Blocks</span><span>3 × 3</span>
+            <span>Dimensions</span><span>324</span><span>vs raw</span><span class="good">−89%</span>
+          </div>
+
+          <div class="gh"><svg class="i cyan"><use href="#i-play"/></svg> Step 3 — Train</div>
+          <div class="kv" style="margin-bottom:10px">
+            <span>Model</span><span>MLP</span><span>Layers</span><span>64 · 32</span>
+            <span>Parameters</span><span>199 811</span><span>Progress</span><span class="cyan">68%</span>
+          </div>
+
+          <div class="gh"><svg class="i dimmer"><use href="#i-hist"/></svg> Previous runs</div>
+          <table class="t">
+            <tr><th>Model</th><th class="n">Acc</th></tr>
+            <tr class="hl"><td>k-NN</td><td class="n good">0.962</td></tr>
+            <tr><td>Naive Bayes</td><td class="n">0.876</td></tr>
+            <tr><td>Forest</td><td class="n">0.814</td></tr>
+            <tr><td>Softmax</td><td class="n">0.781</td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="status">
+      <i><svg class="i"><use href="#i-folder"/></svg> hard</i>
+      <i><svg class="i"><use href="#i-puzzle"/></svg> HOG 324 f</i>
+      <i><svg class="i"><use href="#i-brain"/></svg> MLP 64·32</i>
+      <i><svg class="i cyan"><use href="#i-play"/></svg> 41/60 · 18.4 s · ETA 8.6 s</i>
+      <i><svg class="i"><use href="#i-cpu"/></svg> 12 thr · 91%</i>
+      <span class="sp"></span>
+      <i style="border:none">step 3 of 5</i>
+    </div>
+  </div></div>
+
+  <div class="verdict">
+    <div class="plus"><b>За</b><p>Комісія бачить логіку роботи без пояснень. Бічна колонка тримає всі попередні рішення на виду, тож щільність не втрачається. Таблиця епох дає точні числа, не лише криву.</p></div>
+    <div class="minus"><b>Проти</b><p>Порівняти два налаштування — це рух назад-вперед по кроках. Для десятків прогонів, які потрібні для таблиці дипломної, незручно.</p></div>
+  </div>
+</section>
+
+<!-- ═══════════════ 4 ═══════════════ -->
+<section id="d4">
+  <div class="head"><span class="num">04</span><h2>Рейка керування + полотно результатів</h2>
+    <span class="dim" style="font-size:13px">рекомендую</span></div>
+  <p class="sub">Ліва колонка тримає всі параметри одночасно, права — повну аналітику прогону:
+     метрики, розкид по фолдах, таблицю класів із TP/FP/FN, матрицю плутанини у числах і відсотках,
+     розклад часу, історію прогонів.</p>
+
+  <div class="win"><div class="titlebar"><span class="sq"></span>Image Classification Lab — hard — k-NN on HOG<span class="spacer"></span><span class="ctl">— □ ✕</span></div>
+  <div class="app">
+    <div class="menubar"><span class="on">File</span><span>Dataset</span><span>Experiment</span><span>Models</span><span>View</span><span>Help</span></div>
+
+    <div style="display:flex;flex:1;min-height:0">
+
+      <div style="width:286px;background:var(--panel);border-right:1px solid var(--border);padding:9px;overflow:hidden">
+        <div class="grp">
+          <div class="gh"><svg class="i"><use href="#i-folder"/></svg> Data<span class="car">▾</span></div>
+          <div class="row"><span class="btn grow"><svg class="i"><use href="#i-folder"/></svg> hard</span><span class="btn sm ghost">…</span></div>
+          <div class="kv" style="margin-bottom:6px">
+            <span>Images / classes</span><span>210 / 3</span>
+            <span>Train / test</span><span>168 / 42</span>
+            <span>Skipped</span><span class="warn">1</span>
+          </div>
+          <div class="row"><span class="label">Input</span><span class="field" style="width:60px">32<span class="caret">▾</span></span>
+            <span class="chk"></span><span class="dim">Grey</span><span class="chk on"></span><span class="dim">Eq</span></div>
+        </div>
+
+        <div class="grp">
+          <div class="gh"><svg class="i"><use href="#i-puzzle"/></svg> Features<span class="car">▾</span></div>
+          <div class="row"><span class="field grow">HOG<span class="caret">▾</span></span></div>
+          <div class="kv"><span>Dimensions</span><span>324</span>
+            <span>Cells / bins</span><span>8px / 9</span>
+            <span>Extract time</span><span>41 ms</span></div>
+        </div>
+
+        <div class="grp">
+          <div class="gh"><svg class="i"><use href="#i-brain"/></svg> Model<span class="car">▾</span></div>
+          <div class="row"><span class="field grow">k-NN<span class="caret">▾</span></span></div>
+          <div class="row"><span class="label">k</span><span class="slider"><s style="width:14%"></s><i style="left:11%"></i></span><span class="n" style="width:22px">3</span></div>
+          <div class="row"><span class="label">Distance</span><span class="field grow">Euclidean<span class="caret">▾</span></span></div>
+          <div class="row"><span class="chk"></span><span class="dim">Weight votes by distance</span></div>
+          <div class="row"><span class="chk on"></span><span class="dim">Cross-validate</span>
+            <span class="field" style="width:40px">5</span><span class="dim">folds</span></div>
+          <div class="row"><span class="label">Seed</span><span class="field" style="width:54px">42</span>
+            <span class="dim">test</span><span class="field" style="width:48px">0.25</span></div>
+        </div>
+
+        <div class="grp">
+          <div class="gh"><svg class="i"><use href="#i-cpu"/></svg> Compute<span class="car">▾</span></div>
+          <div class="row"><span class="label">Threads</span><span class="slider"><s style="width:100%"></s><i style="left:91%"></i></span><span class="n" style="width:22px">12</span></div>
+          <div class="kv"><span>Speed-up vs 1</span><span class="good">7.75×</span>
+            <span>Peak memory</span><span>48 MB</span></div>
+        </div>
+
+        <div class="row" style="margin-bottom:10px">
+          <span class="btn primary grow" style="justify-content:center"><svg class="i"><use href="#i-play"/></svg> Run</span>
+          <span class="btn grow" style="justify-content:center"><svg class="i"><use href="#i-grid"/></svg> Benchmark</span>
+        </div>
+
+        <div class="grp">
+          <div class="gh"><svg class="i"><use href="#i-hist"/></svg> Run history<span class="car">▾</span></div>
+          <table class="t">
+            <tr><th>#</th><th>Model</th><th>Feat</th><th class="n">Acc</th></tr>
+            <tr class="hl"><td class="dim">12</td><td>k-NN</td><td class="dim">HOG</td><td class="n good">0.962</td></tr>
+            <tr><td class="dim">11</td><td>k-NN k=5</td><td class="dim">HOG</td><td class="n">0.948</td></tr>
+            <tr><td class="dim">10</td><td>MLP</td><td class="dim">HOG</td><td class="n">0.876</td></tr>
+            <tr><td class="dim">9</td><td>Bayes</td><td class="dim">HOG</td><td class="n">0.876</td></tr>
+            <tr><td class="dim">8</td><td>Forest</td><td class="dim">HOG</td><td class="n">0.814</td></tr>
+            <tr><td class="dim">7</td><td>k-NN</td><td class="dim">PCA</td><td class="n">0.690</td></tr>
+          </table>
+        </div>
+      </div>
+
+      <div style="flex:1;display:flex;flex-direction:column;min-width:0;background:var(--page)">
+        <div class="ctabs">
+          <div class="on"><svg class="i"><use href="#i-chart"/></svg> Results</div>
+          <div><svg class="i"><use href="#i-grid"/></svg> Benchmark</div>
+          <div><svg class="i"><use href="#i-image"/></svg> Image</div>
+          <div><svg class="i"><use href="#i-xc"/></svg> Mistakes <span class="bad">8</span></div>
+          <div><svg class="i"><use href="#i-brain"/></svg> Learned</div>
+          <div><svg class="i"><use href="#i-cpu"/></svg> Scaling</div>
+          <div><svg class="i"><use href="#i-term"/></svg> Log</div>
+        </div>
+
+        <div style="padding:11px;overflow:hidden;display:flex;flex-direction:column;gap:9px;min-height:0">
+
+          <div style="display:flex;gap:9px;flex:none">
+            <div class="tile" style="flex:1"><svg class="i xl ic"><use href="#i-target"/></svg>
+              <div class="metric"><span class="k">Accuracy</span><span class="v good">96.2%</span>
+                <span class="d">± 3.9 over 5 folds · 202 / 210</span></div></div>
+            <div class="tile" style="flex:1"><svg class="i xl ic"><use href="#i-scale"/></svg>
+              <div class="metric"><span class="k">Macro F1</span><span class="v">0.962</span>
+                <span class="d">weighted 0.962</span></div></div>
+            <div class="tile" style="flex:1"><svg class="i xl ic"><use href="#i-clock"/></svg>
+              <div class="metric"><span class="k">Predict</span><span class="v">8.8<span class="dim" style="font-size:14px"> ms</span></span>
+                <span class="d">0.21 ms / image · fit 0.3 ms</span></div></div>
+            <div class="tile" style="flex:1"><svg class="i xl ic"><use href="#i-db"/></svg>
+              <div class="metric"><span class="k">Model</span><span class="v">213<span class="dim" style="font-size:14px"> KB</span></span>
+                <span class="d">stores 168 training rows</span></div></div>
+          </div>
+
+          <div style="display:flex;gap:9px;flex:1;min-height:0">
+
+            <div class="panel" style="flex:1.25">
+              <div class="ph"><svg class="i"><use href="#i-grid"/></svg> Per class</div>
+              <div class="pb tight">
+                <table class="t">
+                  <tr><th>Class</th><th class="n">Prec</th><th class="n">Recall</th><th class="n">F1</th>
+                      <th class="n">TP</th><th class="n">FP</th><th class="n">FN</th><th class="n">N</th><th style="width:60px"></th></tr>
+                  <tr><td><span class="sw sw-c"></span>circle</td><td class="n">0.944</td><td class="n">0.971</td><td class="n">0.957</td>
+                      <td class="n good">68</td><td class="n bad">4</td><td class="n bad">2</td><td class="n dim">70</td>
+                      <td><span class="barbg"><span class="bar" style="width:95.7%;background:var(--good)"></span></span></td></tr>
+                  <tr><td><span class="sw sw-s"></span>square</td><td class="n">1.000</td><td class="n">0.971</td><td class="n">0.985</td>
+                      <td class="n good">68</td><td class="n">0</td><td class="n bad">2</td><td class="n dim">70</td>
+                      <td><span class="barbg"><span class="bar" style="width:98.5%;background:var(--good)"></span></span></td></tr>
+                  <tr><td><span class="sw sw-t"></span>triangle</td><td class="n">0.943</td><td class="n">0.943</td><td class="n">0.943</td>
+                      <td class="n good">66</td><td class="n bad">4</td><td class="n bad">4</td><td class="n dim">70</td>
+                      <td><span class="barbg"><span class="bar" style="width:94.3%;background:var(--good)"></span></span></td></tr>
+                  <tr style="border-top:1px solid var(--border2)"><td class="dim">macro</td><td class="n">0.962</td><td class="n">0.962</td><td class="n">0.962</td>
+                      <td class="n">202</td><td class="n">8</td><td class="n">8</td><td class="n dim">210</td><td></td></tr>
+                </table>
+
+                <div style="padding:9px;border-top:1px solid var(--border)">
+                  <div class="dim" style="margin-bottom:5px">Accuracy per fold · mean 0.962 · sd 0.039</div>
+                  <div style="display:flex;gap:5px;align-items:flex-end;height:52px">
+                    <div style="flex:1;text-align:center"><div class="bar" style="height:41px;border-radius:2px"></div><span class="dim">1<br>.976</span></div>
+                    <div style="flex:1;text-align:center"><div class="bar" style="height:34px;border-radius:2px"></div><span class="dim">2<br>.952</span></div>
+                    <div style="flex:1;text-align:center"><div class="bar" style="height:47px;border-radius:2px;background:var(--good)"></div><span class="dim">3<br>1.00</span></div>
+                    <div style="flex:1;text-align:center"><div class="bar" style="height:27px;border-radius:2px"></div><span class="dim">4<br>.929</span></div>
+                    <div style="flex:1;text-align:center"><div class="bar" style="height:34px;border-radius:2px"></div><span class="dim">5<br>.952</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div style="width:236px;display:flex;flex-direction:column;gap:9px;min-height:0">
+              <div class="panel" style="flex:none">
+                <div class="ph"><svg class="i"><use href="#i-target"/></svg> Confusion</div>
+                <div class="pb">
+                  <div class="cm" style="grid-template-columns:52px repeat(3,1fr)">
+                    <div class="hd"></div><div class="hd">circ</div><div class="hd">sq</div><div class="hd">tri</div>
+                    <div class="hd" style="text-align:right">circle</div>
+                      <div class="hit">68<br><small>97%</small></div><div class="m0">0</div><div class="m1">2<br><small>3%</small></div>
+                    <div class="hd" style="text-align:right">square</div>
+                      <div class="m0">0</div><div class="hit">68<br><small>97%</small></div><div class="m1">2<br><small>3%</small></div>
+                    <div class="hd" style="text-align:right">triangle</div>
+                      <div class="m2">4<br><small>6%</small></div><div class="m0">0</div><div class="hit">66<br><small>94%</small></div>
+                  </div>
+                  <div class="dim" style="margin-top:6px;font-size:10px">
+                    Worst pair: triangle → circle (4). Rows are the true class.</div>
+                </div>
+              </div>
+
+              <div class="panel" style="flex:1;min-height:0">
+                <div class="ph"><svg class="i"><use href="#i-clock"/></svg> Time breakdown</div>
+                <div class="pb">
+                  <div class="row"><span class="label" style="min-width:86px">Load images</span>
+                    <span class="barbg"><span class="bar" style="width:70%;background:var(--violet)"></span></span><span class="n" style="width:46px">214 ms</span></div>
+                  <div class="row"><span class="label" style="min-width:86px">Extract HOG</span>
+                    <span class="barbg"><span class="bar" style="width:14%;background:var(--cyan)"></span></span><span class="n" style="width:46px">41 ms</span></div>
+                  <div class="row"><span class="label" style="min-width:86px">Fit × 5</span>
+                    <span class="barbg"><span class="bar" style="width:1%"></span></span><span class="n" style="width:46px">0.3 ms</span></div>
+                  <div class="row"><span class="label" style="min-width:86px">Predict × 5</span>
+                    <span class="barbg"><span class="bar" style="width:3%;background:var(--good)"></span></span><span class="n" style="width:46px">8.8 ms</span></div>
+                  <div style="border-top:1px solid var(--border);margin:7px 0 6px"></div>
+                  <div class="kv">
+                    <span>Total wall clock</span><span>287 ms</span>
+                    <span>Threads</span><span>12</span>
+                    <span>Speed-up vs 1</span><span class="good">7.75×</span>
+                    <span>Peak memory</span><span>48 MB</span>
+                    <span>Distance calls</span><span>1 411 200</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="status">
+      <i><svg class="i"><use href="#i-folder"/></svg> hard · 210 · 3 cls · 1 skipped</i>
+      <i><svg class="i"><use href="#i-puzzle"/></svg> HOG · 324 f</i>
+      <i><svg class="i"><use href="#i-brain"/></svg> k-NN k=3 · euclidean</i>
+      <i><svg class="i good"><use href="#i-target"/></svg> 96.2% ± 3.9</i>
+      <i><svg class="i"><use href="#i-cpu"/></svg> 12 thr · 7.75×</i>
+      <i><svg class="i"><use href="#i-db"/></svg> 48 MB</i>
+      <span class="sp"></span>
+      <i style="border:none">run 12 · 287 ms · seed 42</i>
+    </div>
+  </div></div>
+
+  <div class="verdict">
+    <div class="plus"><b>За</b><p>Найбільше корисних чисел на квадратний сантиметр без перемикань: параметри, метрики, розкид по фолдах, TP/FP/FN, матриця у числах і відсотках, розклад часу, історія прогонів. Нинішні панелі переїжджають майже як є.</p></div>
+    <div class="minus"><b>Проти</b><p>Ліва колонка щільна — при розгорнутих усіх секціях доведеться прокручувати. Вкладок угорі сім, що вже близько до межі.</p></div>
+  </div>
+</section>
+
+<!-- ═══════════════ 5 ═══════════════ -->
+<section id="d5">
+  <div class="head"><span class="num">05</span><h2>Дашборд</h2></div>
+  <p class="sub">Шість плиток із ключовими числами вгорі, під ними повна матриця порівняння 33 рядки,
+     графік прискорення, аналіз помилок і зображення. Розрахований на те, щоб один скріншот замінив сторінку тексту.</p>
+
+  <div class="win"><div class="titlebar"><span class="sq"></span>Image Classification Lab — benchmark complete<span class="spacer"></span><span class="ctl">— □ ✕</span></div>
+  <div class="app">
+    <div class="toolbar">
+      <span class="btn"><svg class="i"><use href="#i-folder"/></svg> hard · 210 · 3 cls</span>
+      <span class="sep"></span>
+      <span class="field" style="width:104px"><svg class="i"><use href="#i-puzzle"/></svg>HOG<span class="caret">▾</span></span>
+      <span class="field" style="width:104px"><svg class="i"><use href="#i-brain"/></svg>k-NN<span class="caret">▾</span></span>
+      <span class="dim">k</span><span class="field" style="width:34px">3</span>
+      <span class="chk on"></span><span class="dim">5-fold</span>
+      <span class="dim">seed</span><span class="field" style="width:40px">42</span>
+      <span class="dim">thr</span><span class="field" style="width:34px">12</span>
+      <span class="sep"></span>
+      <span class="btn primary"><svg class="i"><use href="#i-play"/></svg> Run</span>
+      <span class="btn"><svg class="i"><use href="#i-grid"/></svg> Benchmark all</span>
+      <span class="btn ghost"><svg class="i"><use href="#i-save"/></svg> Export CSV</span>
+      <span class="grow"></span>
+      <span class="btn ghost"><svg class="i"><use href="#i-filter"/></svg> Filter</span>
+      <span class="btn ghost"><svg class="i"><use href="#i-gear"/></svg></span>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;padding:9px 9px 0">
+      <div class="tile"><svg class="i xl ic"><use href="#i-target"/></svg>
+        <div class="metric"><span class="k">Best accuracy</span><span class="v good">96.2%</span><span class="d">HOG + k-NN · ± 3.9</span></div></div>
+      <div class="tile"><svg class="i xl ic"><use href="#i-scale"/></svg>
+        <div class="metric"><span class="k">Macro F1</span><span class="v">0.962</span><span class="d">3 classes balanced</span></div></div>
+      <div class="tile"><svg class="i xl ic"><use href="#i-grid"/></svg>
+        <div class="metric"><span class="k">Combinations</span><span class="v">33</span><span class="d">4 features × 9 models</span></div></div>
+      <div class="tile"><svg class="i xl ic"><use href="#i-clock"/></svg>
+        <div class="metric"><span class="k">Total time</span><span class="v">52<span class="dim" style="font-size:14px"> s</span></span><span class="d">CNN alone 22 s</span></div></div>
+      <div class="tile"><svg class="i xl ic"><use href="#i-zap"/></svg>
+        <div class="metric"><span class="k">Speed-up</span><span class="v cyan">7.75×</span><span class="d">12 threads vs 1</span></div></div>
+      <div class="tile"><svg class="i xl ic"><use href="#i-xc"/></svg>
+        <div class="metric"><span class="k">Mistakes</span><span class="v bad">8</span><span class="d">of 210 · worst tri→circ</span></div></div>
+    </div>
+
+    <div style="display:flex;gap:8px;padding:9px;flex:1;min-height:0">
+
+      <div class="panel" style="flex:1.7;min-width:0">
+        <div class="ph"><svg class="i"><use href="#i-grid"/></svg> Every model on every representation
+          <span class="r"><span class="dim">33 rows · sorted by accuracy</span><span class="btn sm">Acc ▾</span></span></div>
+        <div class="pb tight scroll">
+          <table class="t">
+            <tr><th>#</th><th>Features</th><th>Classifier</th><th class="n">Acc</th><th class="n">± sd</th><th class="n">F1</th>
+                <th class="n">Fit</th><th class="n">Pred</th><th class="n">Size</th><th style="width:84px">Rank</th></tr>
+            <tr class="hl"><td class="dim">1</td><td>HOG</td><td>k-NN</td><td class="n good">0.962</td><td class="n dim">.039</td><td class="n">0.962</td><td class="n">0.3 ms</td><td class="n">8.8 ms</td><td class="n">213 KB</td><td><span class="barbg"><span class="bar" style="width:96%;background:var(--good)"></span></span></td></tr>
+            <tr><td class="dim">2</td><td>HOG</td><td>MLP</td><td class="n">0.876</td><td class="n dim">.018</td><td class="n">0.875</td><td class="n">2.4 s</td><td class="n">3.5 ms</td><td class="n">82 KB</td><td><span class="barbg"><span class="bar" style="width:88%"></span></span></td></tr>
+            <tr><td class="dim">3</td><td>HOG</td><td>Naive Bayes</td><td class="n">0.876</td><td class="n dim">.066</td><td class="n">0.873</td><td class="n">0.3 ms</td><td class="n">0.9 ms</td><td class="n">7.6 KB</td><td><span class="barbg"><span class="bar" style="width:88%"></span></span></td></tr>
+            <tr><td class="dim">4</td><td>HOG</td><td>Random forest</td><td class="n">0.814</td><td class="n dim">.053</td><td class="n">0.813</td><td class="n">18 ms</td><td class="n">0.9 ms</td><td class="n">57 KB</td><td><span class="barbg"><span class="bar" style="width:81%"></span></span></td></tr>
+            <tr><td class="dim">5</td><td>HOG</td><td>Softmax</td><td class="n">0.781</td><td class="n dim">.044</td><td class="n">0.776</td><td class="n">127 ms</td><td class="n">0.2 ms</td><td class="n">3.8 KB</td><td><span class="barbg"><span class="bar" style="width:78%"></span></span></td></tr>
+            <tr><td class="dim">6</td><td>HOG</td><td>Decision tree</td><td class="n">0.710</td><td class="n dim">.076</td><td class="n">0.706</td><td class="n">72 ms</td><td class="n">0.1 ms</td><td class="n">2.0 KB</td><td><span class="barbg"><span class="bar" style="width:71%"></span></span></td></tr>
+            <tr><td class="dim">7</td><td>PCA</td><td>k-NN</td><td class="n">0.690</td><td class="n dim">.040</td><td class="n">0.692</td><td class="n">0.1 ms</td><td class="n">2.2 ms</td><td class="n">21.7 KB</td><td><span class="barbg"><span class="bar" style="width:69%"></span></span></td></tr>
+            <tr><td class="dim">8</td><td>Raw pixels</td><td>k-NN</td><td class="n">0.681</td><td class="n dim">.058</td><td class="n">0.681</td><td class="n">3.2 ms</td><td class="n">14.3 ms</td><td class="n">2.0 MB</td><td><span class="barbg"><span class="bar" style="width:68%"></span></span></td></tr>
+            <tr><td class="dim">9</td><td>HOG</td><td>Nearest centroid</td><td class="n">0.676</td><td class="n dim">.065</td><td class="n">0.678</td><td class="n">0.1 ms</td><td class="n">0.2 ms</td><td class="n">3.8 KB</td><td><span class="barbg"><span class="bar" style="width:68%"></span></span></td></tr>
+            <tr><td class="dim">10</td><td>HOG</td><td>Linear SVM</td><td class="n">0.667</td><td class="n dim">.067</td><td class="n">0.640</td><td class="n">143 ms</td><td class="n">0.2 ms</td><td class="n">3.8 KB</td><td><span class="barbg"><span class="bar" style="width:67%"></span></span></td></tr>
+            <tr><td class="dim">11</td><td>PCA</td><td>MLP</td><td class="n">0.667</td><td class="n dim">.052</td><td class="n">0.656</td><td class="n">231 ms</td><td class="n">3.0 ms</td><td class="n">9.0 KB</td><td><span class="barbg"><span class="bar" style="width:67%"></span></span></td></tr>
+            <tr><td class="dim">12</td><td>Raw pixels</td><td>MLP</td><td class="n">0.657</td><td class="n dim">.036</td><td class="n">0.662</td><td class="n">22.6 s</td><td class="n">6.6 ms</td><td class="n">769 KB</td><td><span class="barbg"><span class="bar" style="width:66%"></span></span></td></tr>
+            <tr><td class="dim">13</td><td>Raw pixels</td><td>Nearest centroid</td><td class="n">0.643</td><td class="n dim">.048</td><td class="n">0.633</td><td class="n">1.2 ms</td><td class="n">1.6 ms</td><td class="n">36 KB</td><td><span class="barbg"><span class="bar" style="width:64%"></span></span></td></tr>
+            <tr><td class="dim">14</td><td>PCA</td><td>Softmax</td><td class="n">0.638</td><td class="n dim">.023</td><td class="n">0.627</td><td class="n">18 ms</td><td class="n">2.6 ms</td><td class="n">0.4 KB</td><td><span class="barbg"><span class="bar" style="width:64%"></span></span></td></tr>
+            <tr><td class="dim">15</td><td>PCA</td><td>Nearest centroid</td><td class="n">0.638</td><td class="n dim">.055</td><td class="n">0.628</td><td class="n">0.0 ms</td><td class="n">2.2 ms</td><td class="n">0.4 KB</td><td><span class="barbg"><span class="bar" style="width:64%"></span></span></td></tr>
+            <tr><td class="dim">16</td><td>PCA</td><td>Naive Bayes</td><td class="n">0.619</td><td class="n dim">.050</td><td class="n">0.629</td><td class="n">0.1 ms</td><td class="n">2.1 ms</td><td class="n">0.8 KB</td><td><span class="barbg"><span class="bar" style="width:62%"></span></span></td></tr>
+            <tr><td class="dim">17</td><td>PCA</td><td>Decision tree</td><td class="n">0.614</td><td class="n dim">.080</td><td class="n">0.619</td><td class="n">6.9 ms</td><td class="n">2.6 ms</td><td class="n">3.0 KB</td><td><span class="barbg"><span class="bar" style="width:61%"></span></span></td></tr>
+            <tr><td class="dim">18</td><td>PCA</td><td>Linear SVM</td><td class="n">0.610</td><td class="n dim">.032</td><td class="n">0.592</td><td class="n">16 ms</td><td class="n">2.8 ms</td><td class="n">0.4 KB</td><td><span class="barbg"><span class="bar" style="width:61%"></span></span></td></tr>
+            <tr><td class="dim">19</td><td>PCA</td><td>Random forest</td><td class="n">0.605</td><td class="n dim">.047</td><td class="n">0.597</td><td class="n">7.6 ms</td><td class="n">2.6 ms</td><td class="n">79 KB</td><td><span class="barbg"><span class="bar" style="width:61%"></span></span></td></tr>
+            <tr><td class="dim">20</td><td>Raw pixels</td><td>Naive Bayes</td><td class="n">0.595</td><td class="n dim">.066</td><td class="n">0.579</td><td class="n">3.6 ms</td><td class="n">4.1 ms</td><td class="n">72 KB</td><td><span class="barbg"><span class="bar" style="width:60%"></span></span></td></tr>
+            <tr><td class="dim">21</td><td>Raw pixels</td><td>Softmax</td><td class="n">0.595</td><td class="n dim">.030</td><td class="n">0.585</td><td class="n">1.2 s</td><td class="n">1.6 ms</td><td class="n">36 KB</td><td><span class="barbg"><span class="bar" style="width:60%"></span></span></td></tr>
+            <tr><td class="dim">22</td><td>Raw pixels</td><td>Random forest</td><td class="n">0.595</td><td class="n dim">.048</td><td class="n">0.581</td><td class="n">60 ms</td><td class="n">2.9 ms</td><td class="n">55 KB</td><td><span class="barbg"><span class="bar" style="width:60%"></span></span></td></tr>
+            <tr><td class="dim">23</td><td>Raw pixels</td><td>Linear SVM</td><td class="n">0.590</td><td class="n dim">.055</td><td class="n">0.492</td><td class="n">1.3 s</td><td class="n">1.8 ms</td><td class="n">36 KB</td><td><span class="barbg"><span class="bar" style="width:59%"></span></span></td></tr>
+            <tr><td class="dim">24</td><td>Colour hist.</td><td>Random forest</td><td class="n">0.581</td><td class="n dim">.051</td><td class="n">0.569</td><td class="n">11 ms</td><td class="n">1.1 ms</td><td class="n">75 KB</td><td><span class="barbg"><span class="bar" style="width:58%"></span></span></td></tr>
+            <tr><td class="dim">25</td><td>Raw pixels</td><td>CNN</td><td class="n">0.571</td><td class="n dim">.026</td><td class="n">0.550</td><td class="n">22.0 s</td><td class="n">57.7 ms</td><td class="n">17.4 KB</td><td><span class="barbg"><span class="bar" style="width:57%"></span></span></td></tr>
+            <tr><td class="dim">26</td><td>Colour hist.</td><td>k-NN</td><td class="n">0.548</td><td class="n dim">.054</td><td class="n">0.527</td><td class="n">0.1 ms</td><td class="n">2.4 ms</td><td class="n">64 KB</td><td><span class="barbg"><span class="bar" style="width:55%"></span></span></td></tr>
+            <tr><td class="dim">27</td><td>Raw pixels</td><td>Decision tree</td><td class="n">0.486</td><td class="n dim">.039</td><td class="n">0.480</td><td class="n">556 ms</td><td class="n">3.2 ms</td><td class="n">2.2 KB</td><td><span class="barbg"><span class="bar" style="width:49%"></span></span></td></tr>
+            <tr><td class="dim">28</td><td>Colour hist.</td><td>Naive Bayes</td><td class="n">0.462</td><td class="n dim">.061</td><td class="n">0.415</td><td class="n">0.2 ms</td><td class="n">2.5 ms</td><td class="n">2.3 KB</td><td><span class="barbg"><span class="bar" style="width:46%"></span></span></td></tr>
+            <tr><td class="dim">29</td><td>Colour hist.</td><td>Decision tree</td><td class="n">0.452</td><td class="n dim">.045</td><td class="n">0.450</td><td class="n">18 ms</td><td class="n">2.5 ms</td><td class="n">3.3 KB</td><td><span class="barbg"><span class="bar" style="width:45%"></span></span></td></tr>
+            <tr><td class="dim">30</td><td>Colour hist.</td><td>MLP</td><td class="n">0.410</td><td class="n dim">.028</td><td class="n">0.412</td><td class="n">572 ms</td><td class="n">3.5 ms</td><td class="n">25 KB</td><td><span class="barbg"><span class="bar" style="width:41%"></span></span></td></tr>
+            <tr><td class="dim">31</td><td>Colour hist.</td><td>Nearest centroid</td><td class="n">0.390</td><td class="n dim">.058</td><td class="n">0.395</td><td class="n">0.1 ms</td><td class="n">2.3 ms</td><td class="n">1.1 KB</td><td><span class="barbg"><span class="bar" style="width:39%"></span></span></td></tr>
+            <tr><td class="dim">32</td><td>Colour hist.</td><td>Softmax</td><td class="n">0.381</td><td class="n dim">.087</td><td class="n">0.330</td><td class="n">42 ms</td><td class="n">3.1 ms</td><td class="n">1.1 KB</td><td><span class="barbg"><span class="bar" style="width:38%"></span></span></td></tr>
+            <tr><td class="dim">33</td><td>Colour hist.</td><td>Linear SVM</td><td class="n bad">0.333</td><td class="n dim">.000</td><td class="n">0.167</td><td class="n">50 ms</td><td class="n">3.9 ms</td><td class="n">1.1 KB</td><td><span class="barbg"><span class="bar" style="width:33%;background:var(--bad)"></span></span></td></tr>
+          </table>
+        </div>
+      </div>
+
+      <div style="width:290px;display:flex;flex-direction:column;gap:8px;min-height:0">
+
+        <div class="panel" style="flex:none">
+          <div class="ph"><svg class="i"><use href="#i-zap"/></svg> Thread scaling</div>
+          <div class="pb">
+            <div class="plot" style="height:74px">
+              <svg viewBox="0 0 260 74" preserveAspectRatio="none">
+                <g stroke="#1c1c26" stroke-width="1"><path d="M0 18h260M0 37h260M0 55h260"/></g>
+                <polyline points="8,68 16,60 40,50 88,32 184,14 248,8" fill="none" stroke="#5b5b70" stroke-width="1.3" stroke-dasharray="3 3"/>
+                <polyline points="8,68 16,60 40,48 88,30 184,13 248,9" fill="none" stroke="#22d3ee" stroke-width="1.9"/>
+                <g fill="#22d3ee"><circle cx="8" cy="68" r="2.4"/><circle cx="40" cy="48" r="2.4"/><circle cx="88" cy="30" r="2.4"/><circle cx="184" cy="13" r="2.4"/><circle cx="248" cy="9" r="2.4"/></g>
+              </svg>
+              <span class="cap2 dim">speed-up</span><span class="cap cyan">7.75× @ 12</span>
+            </div>
+            <table class="t" style="margin-top:5px">
+              <tr><th class="n">Thr</th><th class="n">Total</th><th class="n">Speed-up</th><th class="n">Acc</th></tr>
+              <tr><td class="n dim">1</td><td class="n">3 079 ms</td><td class="n">1.00×</td><td class="n dim">0.498</td></tr>
+              <tr><td class="n dim">2</td><td class="n">1 550 ms</td><td class="n">1.99×</td><td class="n dim">0.498</td></tr>
+              <tr><td class="n dim">4</td><td class="n">795 ms</td><td class="n">3.88×</td><td class="n dim">0.498</td></tr>
+              <tr><td class="n dim">8</td><td class="n">447 ms</td><td class="n">6.88×</td><td class="n dim">0.498</td></tr>
+              <tr class="hl"><td class="n dim">12</td><td class="n">397 ms</td><td class="n cyan">7.75×</td><td class="n dim">0.498</td></tr>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel" style="flex:none">
+          <div class="ph"><svg class="i"><use href="#i-xc"/></svg> Misclassified
+            <span class="r"><span class="bad">8</span><span class="dim">of 210</span></span></div>
+          <div class="pb">
+            <div style="display:flex;gap:5px;flex-wrap:wrap">
+              <div style="width:52px"><div class="thumb th-t" style="width:52px;height:52px;font-size:52px"></div>
+                <div class="bad" style="font-size:9.5px">circle</div><div class="dimmer" style="font-size:9px">was tri · .61</div></div>
+              <div style="width:52px"><div class="thumb th-t" style="width:52px;height:52px;font-size:52px"></div>
+                <div class="bad" style="font-size:9.5px">circle</div><div class="dimmer" style="font-size:9px">was tri · .58</div></div>
+              <div style="width:52px"><div class="thumb th-c" style="width:52px;height:52px"></div>
+                <div class="bad" style="font-size:9.5px">triangle</div><div class="dimmer" style="font-size:9px">was circ · .55</div></div>
+              <div style="width:52px"><div class="thumb th-s" style="width:52px;height:52px;font-size:52px"></div>
+                <div class="bad" style="font-size:9.5px">triangle</div><div class="dimmer" style="font-size:9px">was sq · .52</div></div>
+              <div style="width:52px"><div class="thumb th-t" style="width:52px;height:52px;font-size:52px"></div>
+                <div class="bad" style="font-size:9.5px">circle</div><div class="dimmer" style="font-size:9px">was tri · .67</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel" style="flex:1;min-height:0">
+          <div class="ph"><svg class="i"><use href="#i-image"/></svg> Classify image</div>
+          <div class="pb" style="display:flex;gap:9px">
+            <div style="width:96px;flex:none">
+              <div class="thumb th-c" style="width:96px;height:96px;margin-bottom:5px"></div>
+              <div class="kv" style="font-size:9.5px">
+                <span>File</span><span>000.png</span><span>Source</span><span>48×48</span><span>Model sees</span><span>32×32</span></div>
+            </div>
+            <div style="flex:1">
+              <div class="dim" style="margin-bottom:4px">k-NN on HOG</div>
+              <div class="row" style="margin-bottom:3px"><span class="grow good">circle</span><span class="n">0.92</span></div>
+              <div class="barbg" style="margin-bottom:6px"><span class="bar" style="width:92%;background:var(--good)"></span></div>
+              <div class="row" style="margin-bottom:3px"><span class="grow dim">triangle</span><span class="n dim">0.06</span></div>
+              <div class="barbg" style="margin-bottom:6px"><span class="bar" style="width:6%"></span></div>
+              <div class="row" style="margin-bottom:3px"><span class="grow dim">square</span><span class="n dim">0.02</span></div>
+              <div class="barbg" style="margin-bottom:8px"><span class="bar" style="width:2%"></span></div>
+              <div class="dim" style="font-size:9.5px">Voted by 3 nearest of 168 · mean distance 0.41</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="status">
+      <i><svg class="i"><use href="#i-folder"/></svg> hard · 210 · 3 cls</i>
+      <i><svg class="i"><use href="#i-grid"/></svg> 33 / 33 done</i>
+      <i><svg class="i good"><use href="#i-target"/></svg> best 96.2% HOG+k-NN</i>
+      <i><svg class="i"><use href="#i-clock"/></svg> 52.4 s</i>
+      <i><svg class="i"><use href="#i-cpu"/></svg> 12 thr · 7.75×</i>
+      <i><svg class="i"><use href="#i-db"/></svg> 112 MB</i>
+      <span class="sp"></span>
+      <i style="border:none">exported results.csv · 23:41:07</i>
+    </div>
+  </div></div>
+
+  <div class="verdict">
+    <div class="plus"><b>За</b><p>Один скріншот замінює сторінку тексту в записці: плитки, повна матриця 33 рядки, графік прискорення з таблицею, помилки й класифікація зображення. Головний результат роботи одразу на видноті.</p></div>
+    <div class="minus"><b>Проти</b><p>Плитки й статус-рядок з'їдають висоту. Обрізання мишкою та налаштування препроцесингу не вміщуються — їх доведеться винести в окреме вікно або діалог.</p></div>
+  </div>
+</section>
+
+<footer>
+  Усі числа в макетах — справжні виміри з проєкту. Іконки контурні, у стилі Lucide;
+  в ImGui вони підключаються як іконковий шрифт, вмерджений у той самий атлас, що й текст,
+  і підтягуються через CMake разом із GLFW та ImGui.
+</footer>
+
+</body>
+</html>

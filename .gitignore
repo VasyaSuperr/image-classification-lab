@@ -1,0 +1,63 @@
+# Build output
+build/
+build-*/
+out/
+*.obj
+*.exe
+*.pdb
+*.ilk
+*.lib
+*.exp
+*.dll
+
+# Datasets, caches, trained models, measurements
+data/
+cache/
+models/
+results/
+*.csv
+*.icdc
+*.icfm
+
+# Assistant evaluation report written by tools/assistant_eval.py
+assistant_eval_report.txt
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Editor / IDE
+.vs/
+.vscode/
+.idea/
+CMakeSettings.json
+CMakeUserPresets.json
+
+# ImGui window layout state
+imgui.ini
+
+# Assistant tooling and its notes
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+.mcp.json
+
+# Thesis, presentation and other documents that are not part of the program
+thesis/
+presentation/
+Диплом/
+4 kurs/
+референс/
+*.docx
+*.doc
+*.pptx
+*.pdf
+/*.png
+~$*
+
+# OS files
+Thumbs.db
+desktop.ini
+.DS_Store
