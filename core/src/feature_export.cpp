@@ -31,7 +31,7 @@ bool ExportFeatures(const std::filesystem::path& path, const Dataset& dataset,
         return fail("PCA is refitted per fold and cannot be exported as one matrix");
     }
 
-    const auto extractor = MakeExtractor(spec.feature_kind, preprocess);
+    const auto extractor = MakeExtractor(spec.feature_kind, preprocess, spec.hog_cell_size);
     const FeatureMatrix matrix = ExtractAll(dataset, *extractor, spec.thread_count);
     if (matrix.Empty()) {
         return fail("feature extraction produced nothing");

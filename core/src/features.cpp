@@ -9,60 +9,62 @@
 #include <array>
 #include <cmath>
 #include <numbers>
+#include "common_types.h"
 
 namespace ic {
 namespace {
-// brightness / 255, pixel after pixel
+// яскравість кожного пікселя ділимо на 255
 class RawPixelExtractor : public FeatureExtractor {
 public:
     explicit RawPixelExtractor(const PreprocessSpec& spec)
-        : output_size_(static_cast<std::size_t>(spec.FeatureCount())) {}
+        : output_size_(AsIndex(spec.FeatureCount())) {}
 
-    std::vector<float> Transform(const Image& image) const override {
-        std::vector<float> features(output_size_, 0.0f);
-        const std::size_t count = std::min(output_size_, image.pixels.size());
-        for (std::size_t i = 0; i < count; ++i) {
-            features[i] = static_cast<float>(image.pixels[i]) / 255.0f;
+    FloatVec Transform(const Image& image) const override {
+        FloatVec features(output_size_, 0.0f);
+        const Index count = std::min(output_size_, image.pixels.size());
+        for (const Index i : Indices(count)) {
+            features[i] = AsFloat(image.pixels[i]) / 255.0f;
         }
         return features;
     }
 
-    std::size_t OutputSize() const override { return output_size_; }
+    Index OutputSize() const override { return output_size_; }
     std::string Name() const override { return "Raw pixels"; }
 
 private:
-    std::size_t output_size_;
+    Index output_size_;
 };
 
-// cell histograms normalised over 2x2 blocks
+// гістограми клітинок, нормовані в межах блоків 2x2
 class HogExtractor : public FeatureExtractor {
 public:
-    explicit HogExtractor(const PreprocessSpec& spec) {
-        cells_x_ = std::max(1, spec.size / kCellSize);
+    HogExtractor(const PreprocessSpec& spec, int cell_size)
+        : cell_size_(std::max(1, cell_size)) {
+        cells_x_ = std::max(1, spec.size / cell_size_);
         cells_y_ = cells_x_;
         blocks_x_ = std::max(1, cells_x_ - 1);
         blocks_y_ = std::max(1, cells_y_ - 1);
-        output_size_ = static_cast<std::size_t>(blocks_x_) * blocks_y_ * 4 * kBins;
+        output_size_ = AsIndex(blocks_x_) * blocks_y_ * 4 * kBins;
     }
 
-    std::vector<float> Transform(const Image& image) const override {
-        const std::vector<float> cells = HogCellHistograms(image, cells_x_, cells_y_);
+    FloatVec Transform(const Image& image) const override {
+        const FloatVec cells = HogCellHistograms(image, cells_x_, cells_y_, cell_size_);
 
-        std::vector<float> features;
+        FloatVec features;
         features.reserve(output_size_);
 
-        for (int by = 0; by < blocks_y_; ++by) {
-            for (int bx = 0; bx < blocks_x_; ++bx) {
+        for (const int by : Steps(blocks_y_)) {
+            for (const int bx : Steps(blocks_x_)) {
                 std::array<float, 4 * kBins> block{};
-                std::size_t offset = 0;
+                Index offset = 0;
 
-                for (int dy = 0; dy < 2; ++dy) {
-                    for (int dx = 0; dx < 2; ++dx) {
+                for (const int dy : Steps(2)) {
+                    for (const int dx : Steps(2)) {
                         const int cx = std::min(bx + dx, cells_x_ - 1);
                         const int cy = std::min(by + dy, cells_y_ - 1);
-                        const std::size_t base =
-                            (static_cast<std::size_t>(cy) * cells_x_ + cx) * kBins;
-                        for (int b = 0; b < kBins; ++b) {
+                        const Index base =
+                            (AsIndex(cy) * cells_x_ + cx) * kBins;
+                        for (const int b : Steps(kBins)) {
                             block[offset++] = cells[base + b];
                         }
                     }
@@ -84,67 +86,68 @@ public:
         return features;
     }
 
-    std::size_t OutputSize() const override { return output_size_; }
+    Index OutputSize() const override { return output_size_; }
     std::string Name() const override { return "HOG"; }
 
 private:
-    static constexpr int kCellSize = kHogCellSize;
     static constexpr int kBins = kHogBins;
 
+    int cell_size_ = kHogCellSize;
     int cells_x_ = 0;
     int cells_y_ = 0;
     int blocks_x_ = 0;
     int blocks_y_ = 0;
-    std::size_t output_size_ = 0;
+    Index output_size_ = 0;
 };
 
-// share of pixels in each of 32 brightness ranges, per channel
+// для кожного каналу: частка пікселів у кожному з 32 діапазонів яскравості
 class ColorHistogramExtractor : public FeatureExtractor {
 public:
     explicit ColorHistogramExtractor(const PreprocessSpec& spec)
         : channels_(spec.Channels()),
-          output_size_(static_cast<std::size_t>(spec.Channels()) * kBins) {}
+          output_size_(AsIndex(spec.Channels()) * kBins) {}
 
-    std::vector<float> Transform(const Image& image) const override {
-        std::vector<float> features(output_size_, 0.0f);
+    FloatVec Transform(const Image& image) const override {
+        FloatVec features(output_size_, 0.0f);
         if (image.Empty()) {
             return features;
         }
 
-        const std::size_t pixel_count = static_cast<std::size_t>(image.width) * image.height;
+        const Index pixel_count = AsIndex(image.width) * image.height;
 
-        for (std::size_t i = 0; i < pixel_count; ++i) {
+        for (const Index i : Indices(pixel_count)) {
             for (int c = 0; c < channels_ && c < image.channels; ++c) {
                 const std::uint8_t value = image.pixels[i * image.channels + c];
                 const int bin = std::min(value * kBins / 256, kBins - 1);
-                features[static_cast<std::size_t>(c) * kBins + bin] += 1.0f;
+                features[AsIndex(c) * kBins + bin] += 1.0f;
             }
         }
 
         for (float& value : features) {
-            value /= static_cast<float>(pixel_count);
+            value /= AsFloat(pixel_count);
         }
         return features;
     }
 
-    std::size_t OutputSize() const override { return output_size_; }
+    Index OutputSize() const override { return output_size_; }
     std::string Name() const override { return "Colour histogram"; }
 
 private:
     static constexpr int kBins = 32;
 
     int channels_ = 3;
-    std::size_t output_size_ = 0;
+    Index output_size_ = 0;
 };
 
 }
 
-// gradient direction in 9 bins, weighted by gradient strength
-std::vector<float> HogCellHistograms(const Image& image, int cells_x, int cells_y) {
+// напрямок градієнта у 9 кошиках, вага - модуль градієнта
+FloatVec HogCellHistograms(const Image& image, int cells_x, int cells_y,
+                           int cell_size) {
     const Image grey = ToGrayscale(image);
-    std::vector<float> cells(static_cast<std::size_t>(cells_x) * cells_y * kHogBins, 0.0f);
+    FloatVec cells(AsIndex(cells_x) * cells_y * kHogBins, 0.0f);
     const auto at = [&grey](int x, int y) {
-        return static_cast<float>(grey.pixels[static_cast<std::size_t>(y) * grey.width + x]);
+        return AsFloat(grey.pixels[AsIndex(y) * grey.width + x]);
     };
 
     for (int y = 1; y + 1 < grey.height; ++y) {
@@ -157,7 +160,7 @@ std::vector<float> HogCellHistograms(const Image& image, int cells_x, int cells_
                 continue;
             }
 
-            float angle = std::atan2(gy, gx) * 180.0f / static_cast<float>(std::numbers::pi);
+            float angle = std::atan2(gy, gx) * 180.0f / AsFloat(std::numbers::pi);
             if (angle < 0.0f) {
                 angle += 180.0f;
             }
@@ -165,12 +168,12 @@ std::vector<float> HogCellHistograms(const Image& image, int cells_x, int cells_
                 angle = 0.0f;
             }
 
-            const int cell_x = std::min(x / kHogCellSize, cells_x - 1);
-            const int cell_y = std::min(y / kHogCellSize, cells_y - 1);
+            const int cell_x = std::min(x / cell_size, cells_x - 1);
+            const int cell_y = std::min(y / cell_size, cells_y - 1);
             const int bin =
                 std::min(static_cast<int>(angle / (180.0f / kHogBins)), kHogBins - 1);
 
-            cells[(static_cast<std::size_t>(cell_y) * cells_x + cell_x) * kHogBins + bin] +=
+            cells[(AsIndex(cell_y) * cells_x + cell_x) * kHogBins + bin] +=
                 magnitude;
         }
     }
@@ -194,10 +197,11 @@ const char* FeatureKindName(FeatureKind kind) {
     return "Unknown";
 }
 
-std::unique_ptr<FeatureExtractor> MakeExtractor(FeatureKind kind, const PreprocessSpec& spec) {
+std::unique_ptr<FeatureExtractor> MakeExtractor(FeatureKind kind, const PreprocessSpec& spec,
+                                                int hog_cell_size) {
     switch (kind) {
         case FeatureKind::kHog:
-            return std::make_unique<HogExtractor>(spec);
+            return std::make_unique<HogExtractor>(spec, hog_cell_size);
         case FeatureKind::kColorHistogram:
             return std::make_unique<ColorHistogramExtractor>(spec);
         case FeatureKind::kPca:
@@ -218,9 +222,9 @@ FeatureMatrix ExtractAll(const Dataset& dataset, const FeatureExtractor& extract
 
     ParallelFor(
         dataset.samples.size(),
-        [&](std::size_t i) {
-            const std::vector<float> features = extractor.Transform(dataset.samples[i].image);
-            const std::size_t count = std::min(features.size(), matrix.columns);
+        [&](Index i) {
+            const FloatVec features = extractor.Transform(dataset.samples[i].image);
+            const Index count = std::min(features.size(), matrix.columns);
             std::copy_n(features.begin(), count, matrix.data.begin() + i * matrix.columns);
             matrix.labels[i] = dataset.samples[i].label;
         },

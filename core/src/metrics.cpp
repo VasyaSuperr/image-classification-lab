@@ -3,9 +3,10 @@
 
 #include <algorithm>
 #include <sstream>
+#include "common_types.h"
 
 namespace ic {
-// plain average of the per-class F1
+// просте середнє F1 по класах
 float EvaluationResult::MacroF1() const {
     if (per_class.empty()) {
         return 0.0f;
@@ -15,43 +16,43 @@ float EvaluationResult::MacroF1() const {
     for (const ClassMetrics& metrics : per_class) {
         sum += metrics.f1;
     }
-    return sum / static_cast<float>(per_class.size());
+    return sum / AsFloat(per_class.size());
 }
 
-// fill the confusion matrix, then precision, recall and F1 per class
+// матриця помилок, потім точність, повнота й F1 для кожного класу
 EvaluationResult Evaluate(const std::vector<int>& actual, const std::vector<int>& predicted,
-                          std::size_t class_count) {
+                          Index class_count) {
     EvaluationResult result;
     result.class_count = class_count;
     result.confusion.assign(class_count * class_count, 0);
     result.per_class.assign(class_count, ClassMetrics{});
 
-    const std::size_t count = std::min(actual.size(), predicted.size());
-    std::size_t correct = 0;
+    const Index count = std::min(actual.size(), predicted.size());
+    Index correct = 0;
 
-    for (std::size_t i = 0; i < count; ++i) {
+    for (const Index i : Indices(count)) {
         const int a = actual[i];
         const int p = predicted[i];
-        if (a < 0 || p < 0 || static_cast<std::size_t>(a) >= class_count ||
-            static_cast<std::size_t>(p) >= class_count) {
+        if (a < 0 || p < 0 || AsIndex(a) >= class_count ||
+            AsIndex(p) >= class_count) {
             continue;
         }
 
-        ++result.confusion[static_cast<std::size_t>(a) * class_count +
-                           static_cast<std::size_t>(p)];
+        ++result.confusion[AsIndex(a) * class_count +
+                           AsIndex(p)];
         if (a == p) {
             ++correct;
         }
     }
 
-    result.accuracy = count == 0 ? 0.0f : static_cast<float>(correct) / static_cast<float>(count);
+    result.accuracy = count == 0 ? 0.0f : AsFloat(correct) / AsFloat(count);
 
-    for (std::size_t label = 0; label < class_count; ++label) {
-        std::size_t true_positive = result.At(label, label);
-        std::size_t actual_total = 0;
-        std::size_t predicted_total = 0;
+    for (const Index label : Indices(class_count)) {
+        Index true_positive = result.At(label, label);
+        Index actual_total = 0;
+        Index predicted_total = 0;
 
-        for (std::size_t other = 0; other < class_count; ++other) {
+        for (const Index other : Indices(class_count)) {
             actual_total += result.At(label, other);
             predicted_total += result.At(other, label);
         }
@@ -60,11 +61,11 @@ EvaluationResult Evaluate(const std::vector<int>& actual, const std::vector<int>
         metrics.support = actual_total;
         metrics.precision = predicted_total == 0
                                 ? 0.0f
-                                : static_cast<float>(true_positive) /
-                                      static_cast<float>(predicted_total);
+                                : AsFloat(true_positive) /
+                                      AsFloat(predicted_total);
         metrics.recall = actual_total == 0 ? 0.0f
-                                           : static_cast<float>(true_positive) /
-                                                 static_cast<float>(actual_total);
+                                           : AsFloat(true_positive) /
+                                                 AsFloat(actual_total);
         const float denominator = metrics.precision + metrics.recall;
         metrics.f1 = denominator <= 0.0f
                          ? 0.0f
@@ -79,7 +80,7 @@ std::string ToCsv(const EvaluationResult& result,
     std::ostringstream out;
     out << "class,precision,recall,f1,support\n";
 
-    for (std::size_t label = 0; label < result.per_class.size(); ++label) {
+    for (const Index label : Indices(result.per_class.size())) {
         const std::string name = label < class_names.size()
                                      ? class_names[label]
                                      : std::to_string(label);

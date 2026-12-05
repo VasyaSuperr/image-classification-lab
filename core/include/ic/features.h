@@ -54,15 +54,20 @@ public:
     virtual std::string Name() const = 0;
 };
 
-std::unique_ptr<FeatureExtractor> MakeExtractor(FeatureKind kind, const PreprocessSpec& spec);
+
 
 const char* FeatureKindName(FeatureKind kind);
 
-// HOG: 8x8 pixel cells, 9 direction bins
+// HOG: 8x8 pixel cells by default, 9 direction bins
 constexpr int kHogCellSize = 8;
 constexpr int kHogBins = 9;
-// edge directions counted per cell
-std::vector<float> HogCellHistograms(const Image& image, int cells_x, int cells_y);
+// edge directions counted per cell; edge pixels go to the last cell
+std::vector<float> HogCellHistograms(const Image& image, int cells_x, int cells_y,
+                                     int cell_size = kHogCellSize);
+
+// hog_cell_size is used by HOG only
+std::unique_ptr<FeatureExtractor> MakeExtractor(FeatureKind kind, const PreprocessSpec& spec,
+                                                int hog_cell_size = kHogCellSize);
 
 // the whole dataset, in parallel
 FeatureMatrix ExtractAll(const Dataset& dataset, const FeatureExtractor& extractor,

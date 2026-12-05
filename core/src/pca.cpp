@@ -10,18 +10,19 @@
 #include <numeric>
 #include <ostream>
 #include <random>
+#include "common_types.h"
 
 namespace ic {
 namespace {
-float Dot(const float* a, const float* b, std::size_t count) {
+float Dot(const float* a, const float* b, Index count) {
     float sum = 0.0f;
-    for (std::size_t i = 0; i < count; ++i) {
+    for (const Index i : Indices(count)) {
         sum += a[i] * b[i];
     }
     return sum;
 }
 
-void Normalise(std::vector<float>& vector) {
+void Normalise(FloatVec& vector) {
     float norm = 0.0f;
     for (float value : vector) {
         norm += value * value;
@@ -43,48 +44,48 @@ PcaExtractor::PcaExtractor(const PreprocessSpec& spec, const PcaParams& params)
     components_ = std::clamp(params.components, 1, static_cast<int>(input_size_));
 }
 
-// centre the data, then find the directions one by one
-void PcaExtractor::Fit(const Dataset& dataset, const std::vector<std::size_t>& rows) {
+// центруємо дані й послідовно шукаємо головні напрямки
+void PcaExtractor::Fit(const Dataset& dataset, const IndexVec& rows) {
     mean_.assign(input_size_, 0.0f);
-    components_data_.assign(static_cast<std::size_t>(components_) * input_size_, 0.0f);
+    components_data_.assign(AsIndex(components_) * input_size_, 0.0f);
 
     if (dataset.samples.empty() || rows.empty()) {
         return;
     }
 
-    std::vector<std::size_t> chosen = rows;
+    IndexVec chosen = rows;
     if (chosen.size() > params_.max_fit_samples) {
         std::mt19937 picker(params_.seed);
         std::shuffle(chosen.begin(), chosen.end(), picker);
         chosen.resize(params_.max_fit_samples);
     }
 
-    const std::size_t sample_count = chosen.size();
-    std::vector<float> data(sample_count * input_size_, 0.0f);
+    const Index sample_count = chosen.size();
+    FloatVec data(sample_count * input_size_, 0.0f);
 
     ParallelFor(
         sample_count,
-        [&](std::size_t i) {
-            const std::vector<float> features =
+        [&](Index i) {
+            const FloatVec features =
                 raw_->Transform(dataset.samples[chosen[i]].image);
-            const std::size_t count = std::min(features.size(), input_size_);
+            const Index count = std::min(features.size(), input_size_);
             std::copy_n(features.begin(), count, data.begin() + i * input_size_);
         },
         params_.thread_count);
 
-    for (std::size_t i = 0; i < sample_count; ++i) {
+    for (const Index i : Indices(sample_count)) {
         const float* row = data.data() + i * input_size_;
-        for (std::size_t c = 0; c < input_size_; ++c) {
+        for (const Index c : Indices(input_size_)) {
             mean_[c] += row[c];
         }
     }
     for (float& value : mean_) {
-        value /= static_cast<float>(sample_count);
+        value /= AsFloat(sample_count);
     }
 
-    for (std::size_t i = 0; i < sample_count; ++i) {
+    for (const Index i : Indices(sample_count)) {
         float* row = data.data() + i * input_size_;
-        for (std::size_t c = 0; c < input_size_; ++c) {
+        for (const Index c : Indices(input_size_)) {
             row[c] -= mean_[c];
         }
     }
@@ -92,29 +93,29 @@ void PcaExtractor::Fit(const Dataset& dataset, const std::vector<std::size_t>& r
     std::mt19937 rng(params_.seed);
     std::normal_distribution<float> noise(0.0f, 1.0f);
 
-    std::vector<float> candidate(input_size_, 0.0f);
-    std::vector<float> projections(sample_count, 0.0f);
+    FloatVec candidate(input_size_, 0.0f);
+    FloatVec projections(sample_count, 0.0f);
 
-    for (int component = 0; component < components_; ++component) {
+    for (const int component : Steps(components_)) {
         for (float& value : candidate) {
             value = noise(rng);
         }
         Normalise(candidate);
 
-        for (int iteration = 0; iteration < params_.power_iterations; ++iteration) {
+        for ([[maybe_unused]] const int iteration : Steps(params_.power_iterations)) {
             ParallelFor(
                 sample_count,
-                [&](std::size_t i) {
+                [&](Index i) {
                     projections[i] = Dot(data.data() + i * input_size_, candidate.data(),
                                          input_size_);
                 },
                 params_.thread_count);
 
-            std::vector<float> next(input_size_, 0.0f);
-            for (std::size_t i = 0; i < sample_count; ++i) {
+            FloatVec next(input_size_, 0.0f);
+            for (const Index i : Indices(sample_count)) {
                 const float weight = projections[i];
                 const float* row = data.data() + i * input_size_;
-                for (std::size_t c = 0; c < input_size_; ++c) {
+                for (const Index c : Indices(input_size_)) {
                     next[c] += weight * row[c];
                 }
             }
@@ -125,14 +126,14 @@ void PcaExtractor::Fit(const Dataset& dataset, const std::vector<std::size_t>& r
 
         std::copy(candidate.begin(), candidate.end(),
                   components_data_.begin() +
-                      static_cast<std::size_t>(component) * input_size_);
+                      AsIndex(component) * input_size_);
 
         ParallelFor(
             sample_count,
-            [&](std::size_t i) {
+            [&](Index i) {
                 float* row = data.data() + i * input_size_;
                 const float weight = Dot(row, candidate.data(), input_size_);
-                for (std::size_t c = 0; c < input_size_; ++c) {
+                for (const Index c : Indices(input_size_)) {
                     row[c] -= weight * candidate[c];
                 }
             },
@@ -150,8 +151,8 @@ void PcaExtractor::Serialise(std::ostream& out) const {
 bool PcaExtractor::Deserialise(std::istream& in) {
     std::uint64_t components = 0;
     std::uint64_t input_size = 0;
-    std::vector<float> mean;
-    std::vector<float> data;
+    FloatVec mean;
+    FloatVec data;
     if (!ReadScalar(in, components) || !ReadScalar(in, input_size) ||
         !ReadFloats(in, mean) || !ReadFloats(in, data)) {
         return false;
@@ -168,23 +169,23 @@ bool PcaExtractor::Deserialise(std::istream& in) {
     return true;
 }
 
-// projection of (image - mean) onto every direction
-std::vector<float> PcaExtractor::Transform(const Image& image) const {
-    std::vector<float> projected(static_cast<std::size_t>(components_), 0.0f);
+// проєкції різниці (зображення - середнє) на всі напрямки
+FloatVec PcaExtractor::Transform(const Image& image) const {
+    FloatVec projected(AsIndex(components_), 0.0f);
     if (components_data_.empty()) {
         return projected;
     }
 
-    std::vector<float> raw = raw_->Transform(image);
+    FloatVec raw = raw_->Transform(image);
     raw.resize(input_size_, 0.0f);
-    for (std::size_t c = 0; c < input_size_; ++c) {
+    for (const Index c : Indices(input_size_)) {
         raw[c] -= mean_[c];
     }
 
-    for (int component = 0; component < components_; ++component) {
-        projected[static_cast<std::size_t>(component)] =
+    for (const int component : Steps(components_)) {
+        projected[AsIndex(component)] =
             Dot(raw.data(),
-                components_data_.data() + static_cast<std::size_t>(component) * input_size_,
+                components_data_.data() + AsIndex(component) * input_size_,
                 input_size_);
     }
 

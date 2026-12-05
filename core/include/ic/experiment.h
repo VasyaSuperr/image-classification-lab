@@ -51,6 +51,7 @@ struct ExperimentSpec {
     PcaParams pca;
     CnnParams cnn;
     AugmentSpec augment;
+    int hog_cell_size = kHogCellSize;
     float test_fraction = 0.25f;
     std::uint32_t seed = 42;
     int fold_count = 0;
@@ -87,6 +88,10 @@ struct ExperimentResult {
     std::vector<std::size_t> model_test_rows;
 
     std::vector<Misclassification> mistakes;
+
+    // every tested row and the class predicted for it, all folds in order
+    std::vector<std::size_t> tested_rows;
+    std::vector<int> tested_predicted;
 
     bool Ok() const { return error.empty(); }
     bool CrossValidated() const { return folds_run > 1; }

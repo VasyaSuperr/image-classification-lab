@@ -11,6 +11,7 @@
 #include <random>
 #include <cmath>
 #include <sstream>
+#include "common_types.h"
 
 namespace ic {
 namespace {
@@ -25,12 +26,12 @@ struct FoldOutcome {
     std::vector<Misclassification> mistakes;
     double fit_milliseconds = 0.0;
     double predict_milliseconds = 0.0;
-    std::size_t model_bytes = 0;
+    Index model_bytes = 0;
     std::shared_ptr<Classifier> model;
 };
 
-// train on one part, test on the other, time both
-FoldOutcome RunFold(const FeatureMatrix& matrix, const Split& split, std::size_t class_count,
+// навчання на одній частині, перевірка на іншій, замір часу обох етапів
+FoldOutcome RunFold(const FeatureMatrix& matrix, const Split& split, Index class_count,
                     const ExperimentSpec& spec, const TrainingContext& context) {
     FoldOutcome outcome;
 
@@ -49,8 +50,8 @@ FoldOutcome RunFold(const FeatureMatrix& matrix, const Split& split, std::size_t
         classifier->PredictBatch(matrix, split.test, spec.thread_count, context);
     outcome.predict_milliseconds = MillisecondsSince(predict_start);
 
-    for (std::size_t i = 0; i < split.test.size() && i < predictions.size(); ++i) {
-        const std::size_t row = split.test[i];
+    for (Index i = 0; i < split.test.size() && i < predictions.size(); ++i) {
+        const Index row = split.test[i];
         const Prediction& prediction = predictions[i];
         outcome.actual[i] = matrix.labels[row];
         outcome.predicted[i] = prediction.label;
@@ -59,9 +60,9 @@ FoldOutcome RunFold(const FeatureMatrix& matrix, const Split& split, std::size_t
             mistake.sample_index = row;
             mistake.actual = matrix.labels[row];
             mistake.predicted = prediction.label;
-            if (static_cast<std::size_t>(prediction.label) < prediction.scores.size()) {
+            if (AsIndex(prediction.label) < prediction.scores.size()) {
                 mistake.confidence =
-                    prediction.scores[static_cast<std::size_t>(prediction.label)];
+                    prediction.scores[AsIndex(prediction.label)];
             }
             outcome.mistakes.push_back(mistake);
         }
@@ -71,14 +72,14 @@ FoldOutcome RunFold(const FeatureMatrix& matrix, const Split& split, std::size_t
     return outcome;
 }
 
-// extra copies for training rows only
+// додаткові копії лише для навчальних рядків
 void AppendAugmentedRows(const Dataset& dataset, const FeatureExtractor& extractor,
                          const AugmentSpec& spec, int thread_count, FeatureMatrix& matrix,
                          Split& split) {
-    const std::size_t original_rows = matrix.rows;
-    const std::size_t source_count = split.train.size();
-    const std::size_t copies = static_cast<std::size_t>(std::max(1, spec.copies));
-    const std::size_t extra = source_count * copies;
+    const Index original_rows = matrix.rows;
+    const Index source_count = split.train.size();
+    const Index copies = AsIndex(std::max(1, spec.copies));
+    const Index extra = source_count * copies;
     if (extra == 0 || matrix.columns == 0) {
         return;
     }
@@ -89,22 +90,22 @@ void AppendAugmentedRows(const Dataset& dataset, const FeatureExtractor& extract
 
     ParallelFor(
         extra,
-        [&](std::size_t index) {
-            const std::size_t source = split.train[index / copies];
+        [&](Index index) {
+            const Index source = split.train[index / copies];
             std::mt19937 rng(spec.seed + static_cast<std::uint32_t>(index) * 2654435761u);
 
             const Image variant = AugmentOnce(dataset.samples[source].image, spec, rng);
-            const std::vector<float> features = extractor.Transform(variant);
+            const FloatVec features = extractor.Transform(variant);
 
-            const std::size_t row = original_rows + index;
-            const std::size_t count = std::min(features.size(), matrix.columns);
+            const Index row = original_rows + index;
+            const Index count = std::min(features.size(), matrix.columns);
             std::copy_n(features.begin(), count, matrix.data.begin() + row * matrix.columns);
             matrix.labels[row] = dataset.samples[source].label;
         },
         thread_count);
 
     split.train.reserve(split.train.size() + extra);
-    for (std::size_t index = 0; index < extra; ++index) {
+    for (const Index index : Indices(extra)) {
         split.train.push_back(original_rows + index);
     }
 }
@@ -167,7 +168,7 @@ std::unique_ptr<Classifier> MakeClassifier(const ExperimentSpec& spec) {
     return std::make_unique<KnnClassifier>(spec.knn);
 }
 
-// holdout, k-fold or a fixed test set
+// відкладена вибірка, k-кратна перевірка або фіксований тестовий набір
 ExperimentResult RunExperiment(const Dataset& dataset, const PreprocessSpec& preprocess,
                                const ExperimentSpec& spec, const TrainingContext& context) {
     ExperimentResult result;
@@ -202,13 +203,13 @@ ExperimentResult RunExperiment(const Dataset& dataset, const PreprocessSpec& pre
             return result;
         }
         Split fixed;
-        for (std::size_t i = 0; i < dataset.samples.size(); ++i) {
+        for (const Index i : Indices(dataset.samples.size())) {
             (i < spec.fixed_test_from ? fixed.train : fixed.test).push_back(i);
         }
         splits.push_back(std::move(fixed));
     } else if (spec.fold_count > 1) {
         const auto folds = StratifiedFolds(labels, spec.fold_count, spec.seed);
-        for (std::size_t i = 0; i < folds.size(); ++i) {
+        for (const Index i : Indices(folds.size())) {
             splits.push_back(SplitForFold(folds, i));
         }
     } else {
@@ -221,7 +222,7 @@ ExperimentResult RunExperiment(const Dataset& dataset, const PreprocessSpec& pre
             pca.thread_count = spec.thread_count;
             return std::make_unique<PcaExtractor>(preprocess, pca);
         }
-        return MakeExtractor(effective.feature_kind, preprocess);
+        return MakeExtractor(effective.feature_kind, preprocess, spec.hog_cell_size);
     };
 
     std::shared_ptr<FeatureExtractor> shared_extractor;
@@ -239,7 +240,7 @@ ExperimentResult RunExperiment(const Dataset& dataset, const PreprocessSpec& pre
 
     std::vector<int> all_actual;
     std::vector<int> all_predicted;
-    std::vector<float> fold_accuracies;
+    FloatVec fold_accuracies;
 
     for (const Split& split : splits) {
         if (split.train.empty() || split.test.empty()) {
@@ -281,11 +282,11 @@ ExperimentResult RunExperiment(const Dataset& dataset, const PreprocessSpec& pre
             used_split = &augmented_split;
         }
 
-        const float fold_share = 1.0f / static_cast<float>(splits.size());
+        const float fold_share = 1.0f / AsFloat(splits.size());
         TrainingContext fold_context = context;
         fold_context.progress_from =
             context.progress_from +
-            context.progress_span * fold_share * static_cast<float>(fold_accuracies.size());
+            context.progress_span * fold_share * AsFloat(fold_accuracies.size());
         fold_context.progress_span = context.progress_span * fold_share * 0.5f;
 
         const FoldOutcome outcome =
@@ -307,12 +308,16 @@ ExperimentResult RunExperiment(const Dataset& dataset, const PreprocessSpec& pre
             Evaluate(outcome.actual, outcome.predicted, dataset.ClassCount());
         fold_accuracies.push_back(fold_evaluation.accuracy);
 
+        result.tested_rows.insert(result.tested_rows.end(), split.test.begin(), split.test.end());
+        result.tested_predicted.insert(result.tested_predicted.end(), outcome.predicted.begin(),
+                                       outcome.predicted.end());
+
         all_actual.insert(all_actual.end(), outcome.actual.begin(), outcome.actual.end());
         all_predicted.insert(all_predicted.end(), outcome.predicted.begin(),
                              outcome.predicted.end());
 
-        context.Report(static_cast<float>(fold_accuracies.size()) /
-                       static_cast<float>(splits.size()));
+        context.Report(AsFloat(fold_accuracies.size()) /
+                       AsFloat(splits.size()));
     }
 
     if (all_actual.empty()) {
@@ -327,25 +332,25 @@ ExperimentResult RunExperiment(const Dataset& dataset, const PreprocessSpec& pre
     for (float accuracy : fold_accuracies) {
         sum += accuracy;
     }
-    result.accuracy_mean = sum / static_cast<float>(fold_accuracies.size());
+    result.accuracy_mean = sum / AsFloat(fold_accuracies.size());
 
     float variance = 0.0f;
     for (float accuracy : fold_accuracies) {
         const float diff = accuracy - result.accuracy_mean;
         variance += diff * diff;
     }
-    result.accuracy_stddev = std::sqrt(variance / static_cast<float>(fold_accuracies.size()));
+    result.accuracy_stddev = std::sqrt(variance / AsFloat(fold_accuracies.size()));
 
     return result;
 }
 
-// the CNN runs on raw pixels only
+// згорткова мережа працює лише з необробленими пікселями
 std::vector<BenchmarkRow> RunBenchmark(const Dataset& dataset,
                                        const PreprocessSpec& preprocess,
                                        const ExperimentSpec& base,
                                        const TrainingContext& context) {
     std::vector<BenchmarkRow> rows;
-    const float total = static_cast<float>(std::size(kAllFeatureKinds) * std::size(kAllClassifierKinds) -
+    const float total = AsFloat(std::size(kAllFeatureKinds) * std::size(kAllClassifierKinds) -
                                            (std::size(kAllFeatureKinds) - 1));
     float done = 0.0f;
 
@@ -437,7 +442,7 @@ std::vector<ScalingRow> MeasureScaling(const Dataset& dataset, const PreprocessS
         if (baseline <= 0.0) {
             baseline = elapsed;
         }
-        row.speedup = elapsed > 0.0 ? static_cast<float>(baseline / elapsed) : 1.0f;
+        row.speedup = elapsed > 0.0 ? AsFloat(baseline / elapsed) : 1.0f;
 
         rows.push_back(row);
     }
@@ -445,7 +450,7 @@ std::vector<ScalingRow> MeasureScaling(const Dataset& dataset, const PreprocessS
     return rows;
 }
 
-// the GPU is warmed up first so its start-up is not timed
+// попередній прогрів відеокарти, щоб її запуск не потрапив у замір
 std::vector<DeviceRow> MeasureDevices(const Dataset& dataset, const PreprocessSpec& preprocess,
                                       const ExperimentSpec& base,
                                       const std::vector<ClassifierKind>& classifiers) {
@@ -482,7 +487,7 @@ std::vector<DeviceRow> MeasureDevices(const Dataset& dataset, const PreprocessSp
         row.gpu_accuracy = on_gpu.evaluation.accuracy;
 
         row.speedup = row.gpu_predict_milliseconds > 0.0
-                          ? static_cast<float>(row.cpu_predict_milliseconds /
+                          ? AsFloat(row.cpu_predict_milliseconds /
                                                row.gpu_predict_milliseconds)
                           : 1.0f;
 

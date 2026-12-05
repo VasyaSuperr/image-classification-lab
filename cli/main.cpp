@@ -6,6 +6,7 @@
 #include "ic/gpu.h"
 #include "ic/parallel.h"
 
+#include <cctype>
 #include <chrono>
 #include <cstdlib>
 #include <fstream>
@@ -43,6 +44,14 @@ struct Options {
     int filters_second = 0;
     float momentum = -1.0f;
     int hidden = -1;
+    int hog_cell = 0;
+    int max_depth = 0;
+    int trees = 0;
+    int mlp_hidden = 0;
+    float smoothing = 0.0f;
+    std::uint32_t model_seed = 0;
+    bool model_seed_set = false;
+    std::string predictions;
 };
 
 void PrintUsage() {
@@ -76,7 +85,17 @@ void PrintUsage() {
               << "  --batch <n>      mini-batch size for the gradient models\n"
               << "  --momentum <x>   momentum for the CNN\n"
               << "  --filters <a,b>  CNN filters in the first and second layer\n"
-              << "  --hidden <n>     CNN hidden layer units, 0 for none\n";
+              << "  --hidden <n>     CNN hidden layer units, 0 for none\n"
+              << "  --max-depth <n>  depth limit of the tree and of every forest tree\n"
+              << "  --trees <n>      trees in the random forest\n"
+              << "  --mlp-hidden <n> MLP hidden layer units\n"
+              << "  --smoothing <x>  variance smoothing for naive Bayes\n"
+              << "  --hog-cell <n>   HOG cell size in pixels, default 8\n"
+              << "  --model-seed <n> seed for weight initialisation, shuffling and tree\n"
+              << "                   sampling of every model, default 1\n"
+              << "  --predictions <dir>\n"
+              << "                   write the class predicted for every test image, one\n"
+              << "                   CSV per combination\n";
 }
 
 bool ParseOptions(int argc, char** argv, Options& options) {
@@ -130,6 +149,21 @@ bool ParseOptions(int argc, char** argv, Options& options) {
             options.filters_second =
                 comma == std::string::npos ? options.filters_first
                                            : std::atoi(value.substr(comma + 1).c_str());
+        } else if (flag == "--max-depth" && has_value) {
+            options.max_depth = std::atoi(argv[++i]);
+        } else if (flag == "--trees" && has_value) {
+            options.trees = std::atoi(argv[++i]);
+        } else if (flag == "--mlp-hidden" && has_value) {
+            options.mlp_hidden = std::atoi(argv[++i]);
+        } else if (flag == "--smoothing" && has_value) {
+            options.smoothing = static_cast<float>(std::atof(argv[++i]));
+        } else if (flag == "--hog-cell" && has_value) {
+            options.hog_cell = std::atoi(argv[++i]);
+        } else if (flag == "--model-seed" && has_value) {
+            options.model_seed = static_cast<std::uint32_t>(std::atoi(argv[++i]));
+            options.model_seed_set = true;
+        } else if (flag == "--predictions" && has_value) {
+            options.predictions = argv[++i];
         } else if (flag == "--no-cache") {
             options.no_cache = true;
         } else if (flag == "--no-gpu") {
@@ -210,10 +244,62 @@ void ApplyTrainingOverrides(const Options& options, ic::ExperimentSpec& spec) {
         spec.cnn.filters_first = options.filters_first;
         spec.cnn.filters_second = options.filters_second;
     }
+    if (options.hog_cell > 0) {
+        spec.hog_cell_size = options.hog_cell;
+    }
+    if (options.max_depth > 0) {
+        spec.tree.max_depth = spec.forest.tree.max_depth = options.max_depth;
+    }
+    if (options.trees > 0) {
+        spec.forest.tree_count = options.trees;
+    }
+    if (options.mlp_hidden > 0) {
+        spec.mlp.hidden_layers = {options.mlp_hidden};
+    }
+    if (options.smoothing > 0.0f) {
+        spec.naive_bayes.variance_smoothing = options.smoothing;
+    }
+    if (options.model_seed_set) {
+        spec.softmax.seed = spec.svm.seed = spec.mlp.seed = spec.cnn.seed = spec.tree.seed =
+            spec.forest.seed = options.model_seed;
+    }
+}
+
+std::string FileNamePart(const char* name) {
+    std::string part;
+    for (const char* c = name; *c != '\0'; ++c) {
+        const unsigned char ch = static_cast<unsigned char>(*c);
+        part += std::isalnum(ch) ? static_cast<char>(std::tolower(ch)) : '_';
+    }
+    return part;
+}
+
+// one line per test image: its position in the test set, true class, predicted class
+bool WritePredictions(const std::string& directory, const ic::Dataset& dataset,
+                      std::size_t first_test_row, ic::FeatureKind feature_kind,
+                      ic::ClassifierKind classifier_kind, const ic::ExperimentResult& result) {
+    if (directory.empty() || !result.Ok()) {
+        return true;
+    }
+    const std::string path = directory + "/" + FileNamePart(ic::FeatureKindName(feature_kind)) +
+                             "__" + FileNamePart(ic::ClassifierKindName(classifier_kind)) +
+                             ".csv";
+    std::ofstream file(path);
+    if (!file) {
+        std::cerr << "error: cannot write " << path << "\n";
+        return false;
+    }
+    file << "test_index,actual,predicted\n";
+    for (std::size_t i = 0; i < result.tested_rows.size(); ++i) {
+        const std::size_t row = result.tested_rows[i];
+        file << (row - std::min(row, first_test_row)) << ',' << dataset.samples[row].label << ','
+             << result.tested_predicted[i] << '\n';
+    }
+    return true;
 }
 
 int RunSingle(const ic::Dataset& dataset, const ic::PreprocessSpec& preprocess,
-              ic::ExperimentSpec spec, const std::string& csv) {
+              ic::ExperimentSpec spec, const std::string& csv, const std::string& predictions) {
     ic::TrainingContext context;
     const auto started = std::chrono::steady_clock::now();
     context.on_epoch = [started](const ic::EpochUpdate& update) {
@@ -246,6 +332,14 @@ int RunSingle(const ic::Dataset& dataset, const ic::PreprocessSpec& preprocess,
     if (result.CrossValidated()) {
         std::cout << std::setprecision(3) << "folds     " << result.accuracy_mean << " +/- "
                   << result.accuracy_stddev << " over " << result.folds_run << "\n";
+    }
+
+    const ic::FeatureKind used_features = spec.classifier_kind == ic::ClassifierKind::kCnn
+                                              ? ic::FeatureKind::kRawPixels
+                                              : spec.feature_kind;
+    if (!WritePredictions(predictions, dataset, spec.fixed_test_from, used_features,
+                          spec.classifier_kind, result)) {
+        return 1;
     }
 
     if (!csv.empty()) {
@@ -333,8 +427,15 @@ int RunDeviceComparison(const ic::Dataset& dataset, const ic::PreprocessSpec& pr
 }
 
 int RunBenchmarkTable(const ic::Dataset& dataset, const ic::PreprocessSpec& preprocess,
-                      const ic::ExperimentSpec& base, const std::string& csv) {
+                      const ic::ExperimentSpec& base, const std::string& csv,
+                      const std::string& predictions) {
     const std::vector<ic::BenchmarkRow> rows = ic::RunBenchmark(dataset, preprocess, base);
+    for (const ic::BenchmarkRow& row : rows) {
+        if (!WritePredictions(predictions, dataset, base.fixed_test_from, row.feature_kind,
+                              row.classifier_kind, row.result)) {
+            return 1;
+        }
+    }
 
     std::cout << std::left << std::setw(18) << "Features" << std::setw(18) << "Classifier"
               << std::right << std::setw(10) << "Accuracy" << std::setw(10) << "MacroF1"
@@ -393,6 +494,7 @@ int main(int argc, char** argv) {
     std::cout << "Loading " << options.dataset << " (" << ic::DatasetFormatName(format)
               << ") ...\n";
     bool cache_hit = false;
+    const auto load_start = std::chrono::steady_clock::now();
     const ic::DatasetLoadResult loaded =
         options.no_cache
             ? ic::LoadAnyDataset(options.dataset, preprocess, options.limit)
@@ -404,7 +506,11 @@ int main(int argc, char** argv) {
     }
 
     std::cout << loaded.dataset.samples.size() << " images in " << loaded.dataset.ClassCount()
-              << " classes" << (cache_hit ? " (from cache)" : "");
+              << " classes" << (cache_hit ? " (from cache)" : "") << ", loaded in "
+              << std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() -
+                                                           load_start)
+                     .count()
+              << " ms";
     if (!loaded.skipped.empty()) {
         std::cout << ", " << loaded.skipped.size() << " skipped";
     }
@@ -447,6 +553,12 @@ int main(int argc, char** argv) {
     base.augment.copies = options.augment;
     base.augment.seed = options.seed;
 
+    if (base.hog_cell_size != ic::kHogCellSize) {
+        std::cout << "HOG cell " << base.hog_cell_size << "x" << base.hog_cell_size << "\n";
+    }
+    if (options.model_seed_set) {
+        std::cout << "Model seed " << options.model_seed << "\n";
+    }
     std::cout << "Using " << base.thread_count << " of " << ic::HardwareThreadCount()
               << " hardware threads\n";
 
@@ -480,7 +592,7 @@ int main(int argc, char** argv) {
             return 1;
         }
         base.feature_kind = FeatureKindFromFlag(options.features_kind);
-        return RunSingle(combined, preprocess, base, options.csv);
+        return RunSingle(combined, preprocess, base, options.csv, options.predictions);
     }
     if (options.devices) {
         return RunDeviceComparison(combined, preprocess, base, options.csv);
@@ -488,5 +600,5 @@ int main(int argc, char** argv) {
     if (options.scaling) {
         return RunScaling(combined, preprocess, base, options.csv);
     }
-    return RunBenchmarkTable(combined, preprocess, base, options.csv);
+    return RunBenchmarkTable(combined, preprocess, base, options.csv, options.predictions);
 }

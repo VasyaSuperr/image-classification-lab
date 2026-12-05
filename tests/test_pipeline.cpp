@@ -218,3 +218,60 @@ TEST_CASE("A benchmark stopped before it starts returns no rows") {
 
     CHECK(ic::RunBenchmark(dataset, preprocess, ic::ExperimentSpec{}, context).empty());
 }
+
+TEST_CASE("A run records the prediction for every test row") {
+    std::mt19937 rng(5);
+
+    ic::PreprocessSpec preprocess;
+    preprocess.size = 16;
+    preprocess.grayscale = true;
+
+    const ic::Dataset dataset = MakeBlobDataset(20, 24, rng, preprocess);
+
+    ic::ExperimentSpec spec;
+    spec.classifier_kind = ic::ClassifierKind::kNearestCentroid;
+    spec.fixed_test_from = 30;
+
+    const ic::ExperimentResult result = ic::RunExperiment(dataset, preprocess, spec);
+    REQUIRE(result.Ok());
+    REQUIRE(result.tested_rows.size() == dataset.samples.size() - 30);
+    REQUIRE(result.tested_predicted.size() == result.tested_rows.size());
+
+    std::size_t correct = 0;
+    for (std::size_t i = 0; i < result.tested_rows.size(); ++i) {
+        CHECK(result.tested_rows[i] >= 30);
+        if (result.tested_predicted[i] == dataset.samples[result.tested_rows[i]].label) {
+            ++correct;
+        }
+    }
+    CHECK(static_cast<float>(correct) / static_cast<float>(result.tested_rows.size()) ==
+          result.evaluation.accuracy);
+}
+
+TEST_CASE("The model seed changes a network's starting weights") {
+    std::mt19937 rng(6);
+
+    ic::PreprocessSpec preprocess;
+    preprocess.size = 16;
+    preprocess.grayscale = true;
+
+    const ic::Dataset dataset = MakeBlobDataset(20, 24, rng, preprocess);
+
+    ic::ExperimentSpec spec;
+    spec.classifier_kind = ic::ClassifierKind::kMlp;
+    spec.mlp.epochs = 1;
+
+    const ic::ExperimentResult first = ic::RunExperiment(dataset, preprocess, spec);
+    const ic::ExperimentResult again = ic::RunExperiment(dataset, preprocess, spec);
+    spec.mlp.seed = 2;
+    const ic::ExperimentResult other = ic::RunExperiment(dataset, preprocess, spec);
+    REQUIRE(first.Ok());
+    REQUIRE(other.Ok());
+
+    const std::vector<float> input = first.extractor->Transform(dataset.samples[0].image);
+    const auto scores = [&input](const ic::ExperimentResult& result) {
+        return result.model->Predict(input.data(), input.size()).scores;
+    };
+    CHECK(scores(first) == scores(again));
+    CHECK(scores(first) != scores(other));
+}

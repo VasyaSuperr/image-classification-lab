@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <random>
+#include "common_types.h"
 
 namespace ic {
 namespace {
@@ -32,25 +33,25 @@ const char* ActivationName(Activation activation) {
 
 MlpClassifier::MlpClassifier(const MlpParams& params) : params_(params) {}
 
-// He initialisation for ReLU, Xavier for tanh
-void MlpClassifier::Build(std::size_t columns, std::size_t class_count) {
+// ініціалізація He для ReLU та Xavier для tanh
+void MlpClassifier::Build(Index columns, Index class_count) {
     columns_ = columns;
     class_count_ = class_count;
     layers_.clear();
     loss_history_.clear();
 
-    std::vector<std::size_t> sizes;
+    IndexVec sizes;
     sizes.push_back(columns);
     for (int hidden : params_.hidden_layers) {
         if (hidden > 0) {
-            sizes.push_back(static_cast<std::size_t>(hidden));
+            sizes.push_back(AsIndex(hidden));
         }
     }
     sizes.push_back(class_count);
 
     std::mt19937 rng(params_.seed);
 
-    for (std::size_t i = 0; i + 1 < sizes.size(); ++i) {
+    for (Index i = 0; i + 1 < sizes.size(); ++i) {
         Layer layer;
         layer.inputs = sizes[i];
         layer.outputs = sizes[i + 1];
@@ -59,8 +60,8 @@ void MlpClassifier::Build(std::size_t columns, std::size_t class_count) {
 
         const float scale =
             params_.activation == Activation::kTanh
-                ? std::sqrt(1.0f / static_cast<float>(layer.inputs))
-                : std::sqrt(2.0f / static_cast<float>(layer.inputs));
+                ? std::sqrt(1.0f / AsFloat(layer.inputs))
+                : std::sqrt(2.0f / AsFloat(layer.inputs));
         std::normal_distribution<float> distribution(0.0f, scale);
         for (float& weight : layer.weights) {
             weight = distribution(rng);
@@ -70,24 +71,24 @@ void MlpClassifier::Build(std::size_t columns, std::size_t class_count) {
     }
 }
 
-// layer after layer, softmax at the end
-std::vector<float> MlpClassifier::Forward(const float* input,
-                                          std::vector<std::vector<float>>* activations) const {
-    std::vector<float> current(input, input + columns_);
+// пошаровий прямий прохід, наприкінці softmax
+FloatVec MlpClassifier::Forward(const float* input,
+                                          std::vector<FloatVec>* activations) const {
+    FloatVec current(input, input + columns_);
     if (activations != nullptr) {
         activations->clear();
         activations->push_back(current);
     }
 
-    for (std::size_t index = 0; index < layers_.size(); ++index) {
+    for (const Index index : Indices(layers_.size())) {
         const Layer& layer = layers_[index];
         const bool is_output = index + 1 == layers_.size();
 
-        std::vector<float> next(layer.outputs, 0.0f);
-        for (std::size_t o = 0; o < layer.outputs; ++o) {
+        FloatVec next(layer.outputs, 0.0f);
+        for (const Index o : Indices(layer.outputs)) {
             float sum = layer.bias[o];
             const float* weight_row = layer.weights.data() + o * layer.inputs;
-            for (std::size_t i = 0; i < layer.inputs; ++i) {
+            for (const Index i : Indices(layer.inputs)) {
                 sum += weight_row[i] * current[i];
             }
             next[o] = is_output ? sum : Activate(sum, params_.activation);
@@ -107,22 +108,22 @@ std::vector<float> MlpClassifier::Forward(const float* input,
 }
 
 bool MlpClassifier::ForwardBatchOnGpu(const FeatureMatrix& features,
-                                      const std::vector<std::size_t>& rows,
-                                      std::vector<std::vector<float>>& activations) const {
+                                      const IndexVec& rows,
+                                      std::vector<FloatVec>& activations) const {
     if (!GpuEnabled() || layers_.empty() || rows.empty() || features.columns != columns_) {
         return false;
     }
 
-    activations.assign(layers_.size() + 1, std::vector<float>());
+    activations.assign(layers_.size() + 1, FloatVec());
     activations[0].resize(rows.size() * columns_);
-    for (std::size_t r = 0; r < rows.size(); ++r) {
+    for (const Index r : Indices(rows.size())) {
         std::copy_n(features.Row(rows[r]), columns_,
                     activations[0].begin() + static_cast<long long>(r * columns_));
     }
 
-    for (std::size_t index = 0; index < layers_.size(); ++index) {
+    for (const Index index : Indices(layers_.size())) {
         const Layer& layer = layers_[index];
-        std::vector<float>& out = activations[index + 1];
+        FloatVec& out = activations[index + 1];
         out.assign(rows.size() * layer.outputs, 0.0f);
 
         if (!GpuDenseForward(activations[index].data(), rows.size(), layer.inputs,
@@ -132,7 +133,7 @@ bool MlpClassifier::ForwardBatchOnGpu(const FeatureMatrix& features,
         }
 
         if (index + 1 == layers_.size()) {
-            for (std::size_t r = 0; r < rows.size(); ++r) {
+            for (const Index r : Indices(rows.size())) {
                 SoftmaxInPlace(out.data() + r * layer.outputs, layer.outputs);
             }
         } else {
@@ -146,33 +147,33 @@ bool MlpClassifier::ForwardBatchOnGpu(const FeatureMatrix& features,
 }
 
 bool MlpClassifier::LossAndGradientOnGpu(const FeatureMatrix& features,
-                                         const std::vector<std::size_t>& rows,
+                                         const IndexVec& rows,
                                          std::vector<Layer>& gradients, float& loss) const {
-    std::vector<std::vector<float>> activations;
+    std::vector<FloatVec> activations;
     if (!ForwardBatchOnGpu(features, rows, activations)) {
         return false;
     }
 
-    const std::size_t batch = rows.size();
-    const std::vector<float>& output = activations.back();
+    const Index batch = rows.size();
+    const FloatVec& output = activations.back();
 
     loss = 0.0f;
-    std::vector<float> delta(batch * class_count_, 0.0f);
-    for (std::size_t r = 0; r < batch; ++r) {
+    FloatVec delta(batch * class_count_, 0.0f);
+    for (const Index r : Indices(batch)) {
         const int label = features.labels[rows[r]];
         const float* probabilities = output.data() + r * class_count_;
 
-        if (label >= 0 && static_cast<std::size_t>(label) < class_count_) {
-            loss -= std::log(std::max(probabilities[static_cast<std::size_t>(label)], 1e-12f));
+        if (label >= 0 && AsIndex(label) < class_count_) {
+            loss -= std::log(std::max(probabilities[AsIndex(label)], 1e-12f));
         }
-        for (std::size_t k = 0; k < class_count_; ++k) {
+        for (const Index k : Indices(class_count_)) {
             delta[r * class_count_ + k] =
                 probabilities[k] - ((static_cast<int>(k) == label) ? 1.0f : 0.0f);
         }
     }
 
-    std::vector<float> previous;
-    for (std::size_t index = layers_.size(); index-- > 0;) {
+    FloatVec previous;
+    for (Index index = layers_.size(); index-- > 0;) {
         const Layer& layer = layers_[index];
         Layer& gradient = gradients[index];
         const bool has_previous = index > 0;
@@ -192,8 +193,8 @@ bool MlpClassifier::LossAndGradientOnGpu(const FeatureMatrix& features,
             break;
         }
 
-        const std::vector<float>& inputs = activations[index];
-        for (std::size_t i = 0; i < previous.size(); ++i) {
+        const FloatVec& inputs = activations[index];
+        for (const Index i : Indices(previous.size())) {
             previous[i] *= ActivationDerivative(inputs[i], params_.activation);
         }
         delta = previous;
@@ -202,9 +203,9 @@ bool MlpClassifier::LossAndGradientOnGpu(const FeatureMatrix& features,
     return true;
 }
 
-// backpropagation for a batch
+// зворотне поширення помилки для пакета
 float MlpClassifier::LossAndGradient(const FeatureMatrix& features,
-                                     const std::vector<std::size_t>& rows,
+                                     const IndexVec& rows,
                                      std::vector<Layer>& gradients) const {
     gradients.clear();
     for (const Layer& layer : layers_) {
@@ -231,29 +232,29 @@ float MlpClassifier::LossAndGradient(const FeatureMatrix& features,
     }
     loss = 0.0f;
 
-    std::vector<std::vector<float>> activations;
+    std::vector<FloatVec> activations;
 
-    for (std::size_t row : rows) {
-        const std::vector<float> output = Forward(features.Row(row), &activations);
+    for (Index row : rows) {
+        const FloatVec output = Forward(features.Row(row), &activations);
         const int label = features.labels[row];
 
-        if (label >= 0 && static_cast<std::size_t>(label) < class_count_) {
-            loss -= std::log(std::max(output[static_cast<std::size_t>(label)], 1e-12f));
+        if (label >= 0 && AsIndex(label) < class_count_) {
+            loss -= std::log(std::max(output[AsIndex(label)], 1e-12f));
         }
 
-        std::vector<float> delta(class_count_, 0.0f);
-        for (std::size_t k = 0; k < class_count_; ++k) {
+        FloatVec delta(class_count_, 0.0f);
+        for (const Index k : Indices(class_count_)) {
             delta[k] = output[k] - ((static_cast<int>(k) == label) ? 1.0f : 0.0f);
         }
 
-        for (std::size_t index = layers_.size(); index-- > 0;) {
+        for (Index index = layers_.size(); index-- > 0;) {
             const Layer& layer = layers_[index];
             Layer& gradient = gradients[index];
-            const std::vector<float>& inputs = activations[index];
+            const FloatVec& inputs = activations[index];
 
-            for (std::size_t o = 0; o < layer.outputs; ++o) {
+            for (const Index o : Indices(layer.outputs)) {
                 float* gradient_row = gradient.weights.data() + o * layer.inputs;
-                for (std::size_t i = 0; i < layer.inputs; ++i) {
+                for (const Index i : Indices(layer.inputs)) {
                     gradient_row[i] += delta[o] * inputs[i];
                 }
                 gradient.bias[o] += delta[o];
@@ -263,10 +264,10 @@ float MlpClassifier::LossAndGradient(const FeatureMatrix& features,
                 break;
             }
 
-            std::vector<float> previous(layer.inputs, 0.0f);
-            for (std::size_t i = 0; i < layer.inputs; ++i) {
+            FloatVec previous(layer.inputs, 0.0f);
+            for (const Index i : Indices(layer.inputs)) {
                 float sum = 0.0f;
-                for (std::size_t o = 0; o < layer.outputs; ++o) {
+                for (const Index o : Indices(layer.outputs)) {
                     sum += layer.weights[o * layer.inputs + i] * delta[o];
                 }
                 previous[i] = sum * ActivationDerivative(inputs[i], params_.activation);
@@ -278,13 +279,13 @@ float MlpClassifier::LossAndGradient(const FeatureMatrix& features,
     return FinishGradient(rows.size(), gradients, loss);
 }
 
-// average over the batch and add the L2 term
-float MlpClassifier::FinishGradient(std::size_t batch, std::vector<Layer>& gradients,
+// усереднення по пакету й додавання L2-складової
+float MlpClassifier::FinishGradient(Index batch, std::vector<Layer>& gradients,
                                     float loss) const {
-    const float scale = 1.0f / static_cast<float>(batch);
+    const float scale = 1.0f / AsFloat(batch);
     loss *= scale;
 
-    for (std::size_t index = 0; index < gradients.size(); ++index) {
+    for (const Index index : Indices(gradients.size())) {
         for (float& value : gradients[index].weights) {
             value *= scale;
         }
@@ -292,7 +293,7 @@ float MlpClassifier::FinishGradient(std::size_t batch, std::vector<Layer>& gradi
             value *= scale;
         }
 
-        for (std::size_t i = 0; i < layers_[index].weights.size(); ++i) {
+        for (const Index i : Indices(layers_[index].weights.size())) {
             loss += 0.5f * params_.l2 * layers_[index].weights[i] * layers_[index].weights[i];
             gradients[index].weights[i] += params_.l2 * layers_[index].weights[i];
         }
@@ -302,18 +303,18 @@ float MlpClassifier::FinishGradient(std::size_t batch, std::vector<Layer>& gradi
 }
 
 std::vector<Prediction> MlpClassifier::PredictBatch(const FeatureMatrix& features,
-                                                    const std::vector<std::size_t>& rows,
+                                                    const IndexVec& rows,
                                                     int thread_count,
                                                     const TrainingContext& context) const {
-    std::vector<std::vector<float>> activations;
+    std::vector<FloatVec> activations;
     if (!ForwardBatchOnGpu(features, rows, activations)) {
         return Classifier::PredictBatch(features, rows, thread_count, context);
     }
 
-    const std::vector<float>& output = activations.back();
+    const FloatVec& output = activations.back();
     std::vector<Prediction> predictions(rows.size());
 
-    for (std::size_t r = 0; r < rows.size(); ++r) {
+    for (const Index r : Indices(rows.size())) {
         Prediction& prediction = predictions[r];
         prediction.scores.assign(
             output.begin() + static_cast<long long>(r * class_count_),
@@ -326,21 +327,21 @@ std::vector<Prediction> MlpClassifier::PredictBatch(const FeatureMatrix& feature
     return predictions;
 }
 
-// shuffle, take mini-batches, step against the gradient
-void MlpClassifier::Fit(const FeatureMatrix& features, const std::vector<std::size_t>& rows,
-                        std::size_t class_count, const TrainingContext& context) {
+// перемішування, міні-пакети, крок проти градієнта
+void MlpClassifier::Fit(const FeatureMatrix& features, const IndexVec& rows,
+                        Index class_count, const TrainingContext& context) {
     Build(features.columns, class_count);
     if (rows.empty()) {
         return;
     }
 
-    std::vector<std::size_t> order = rows;
+    IndexVec order = rows;
     std::mt19937 rng(params_.seed + 1);
 
     const int batch_size = std::max(1, params_.batch_size);
     std::vector<Layer> gradients;
 
-    for (int epoch = 0; epoch < params_.epochs; ++epoch) {
+    for (const int epoch : Steps(params_.epochs)) {
         if (context.Cancelled()) {
             break;
         }
@@ -350,33 +351,33 @@ void MlpClassifier::Fit(const FeatureMatrix& features, const std::vector<std::si
         float epoch_loss = 0.0f;
         int batches = 0;
 
-        for (std::size_t start = 0; start < order.size();
-             start += static_cast<std::size_t>(batch_size)) {
-            const std::size_t end =
-                std::min(start + static_cast<std::size_t>(batch_size), order.size());
-            const std::vector<std::size_t> batch(order.begin() + static_cast<long long>(start),
+        for (Index start = 0; start < order.size();
+             start += AsIndex(batch_size)) {
+            const Index end =
+                std::min(start + AsIndex(batch_size), order.size());
+            const IndexVec batch(order.begin() + static_cast<long long>(start),
                                                  order.begin() + static_cast<long long>(end));
 
             epoch_loss += LossAndGradient(features, batch, gradients);
             ++batches;
 
-            for (std::size_t index = 0; index < layers_.size(); ++index) {
-                for (std::size_t i = 0; i < layers_[index].weights.size(); ++i) {
+            for (const Index index : Indices(layers_.size())) {
+                for (const Index i : Indices(layers_[index].weights.size())) {
                     layers_[index].weights[i] -=
                         params_.learning_rate * gradients[index].weights[i];
                 }
-                for (std::size_t i = 0; i < layers_[index].bias.size(); ++i) {
+                for (const Index i : Indices(layers_[index].bias.size())) {
                     layers_[index].bias[i] -= params_.learning_rate * gradients[index].bias[i];
                 }
             }
         }
 
-        epoch_loss /= static_cast<float>(std::max(1, batches));
+        epoch_loss /= AsFloat(std::max(1, batches));
         loss_history_.push_back(epoch_loss);
 
         const std::vector<Prediction> epoch_predictions = PredictBatch(features, rows, 1, context);
-        std::size_t correct = 0;
-        for (std::size_t i = 0; i < rows.size() && i < epoch_predictions.size(); ++i) {
+        Index correct = 0;
+        for (Index i = 0; i < rows.size() && i < epoch_predictions.size(); ++i) {
             if (epoch_predictions[i].label == features.labels[rows[i]]) {
                 ++correct;
             }
@@ -386,21 +387,21 @@ void MlpClassifier::Fit(const FeatureMatrix& features, const std::vector<std::si
         update.epoch = epoch + 1;
         update.total_epochs = params_.epochs;
         update.loss = epoch_loss;
-        update.train_accuracy = static_cast<float>(correct) / static_cast<float>(rows.size());
+        update.train_accuracy = AsFloat(correct) / AsFloat(rows.size());
         context.ReportEpoch(update);
-        context.Report(static_cast<float>(epoch + 1) / static_cast<float>(params_.epochs));
+        context.Report(AsFloat(epoch + 1) / AsFloat(params_.epochs));
     }
 }
 
-std::vector<std::vector<float>> MlpClassifier::Trace(const float* input) const {
-    std::vector<std::vector<float>> activations;
+std::vector<FloatVec> MlpClassifier::Trace(const float* input) const {
+    std::vector<FloatVec> activations;
     if (!layers_.empty()) {
         Forward(input, &activations);
     }
     return activations;
 }
 
-Prediction MlpClassifier::Predict(const float* features, std::size_t count) const {
+Prediction MlpClassifier::Predict(const float* features, Index count) const {
     Prediction prediction;
     prediction.scores.assign(class_count_, 0.0f);
     if (layers_.empty() || count != columns_) {

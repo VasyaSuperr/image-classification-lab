@@ -61,7 +61,22 @@ def read_features(path):
     return data, labels.astype(np.int64), folds.astype(np.int64), names, class_count
 
 
-def build_models(k, seed, epochs, hidden, trees, depth):
+def build_mlp(solver, seed, epochs, hidden):
+    """adam: scikit-learn's default optimiser. sgd: the same training as ours - plain
+    mini-batch SGD, no momentum, constant step 0.05, batch 32, all epochs run. scikit-learn
+    divides the L2 term by the batch size, so alpha = our l2 (1e-4) x 32."""
+    if solver == "sgd":
+        return MLPClassifier(
+            hidden_layer_sizes=hidden, solver="sgd", learning_rate="constant",
+            learning_rate_init=0.05, momentum=0.0, batch_size=32, alpha=1e-4 * 32,
+            max_iter=epochs, n_iter_no_change=epochs + 1, tol=0.0, random_state=seed,
+        )
+    return MLPClassifier(
+        hidden_layer_sizes=hidden, max_iter=epochs, random_state=seed, learning_rate_init=0.05,
+    )
+
+
+def build_models(k, seed, epochs, hidden, trees, depth, solver="adam"):
     """scikit-learn stand-ins, named exactly as the C++ side names them."""
     return {
         "k-NN": KNeighborsClassifier(n_neighbors=k, metric="euclidean"),
@@ -73,12 +88,7 @@ def build_models(k, seed, epochs, hidden, trees, depth):
         "Random forest": RandomForestClassifier(
             n_estimators=trees, max_depth=depth, random_state=seed, n_jobs=-1
         ),
-        "MLP": MLPClassifier(
-            hidden_layer_sizes=hidden,
-            max_iter=epochs,
-            random_state=seed,
-            learning_rate_init=0.05,
-        ),
+        "MLP": build_mlp(solver, seed, epochs, hidden),
     }
 
 
@@ -133,6 +143,8 @@ def main():
     parser.add_argument("--trees", type=int, default=25)
     parser.add_argument("--depth", type=int, default=12)
     parser.add_argument("--csv", help="write the comparison as CSV")
+    parser.add_argument("--mlp-solver", choices=["adam", "sgd"], default="adam")
+    parser.add_argument("--only", help="run just this classifier, e.g. MLP")
     arguments = parser.parse_args()
 
     data, labels, folds, names, class_count = read_features(arguments.features)
@@ -144,8 +156,10 @@ def main():
     ours = read_ours(arguments.ours, arguments.features_name)
     models = build_models(
         arguments.k, arguments.seed, arguments.epochs,
-        (arguments.hidden,), arguments.trees, arguments.depth,
+        (arguments.hidden,), arguments.trees, arguments.depth, arguments.mlp_solver,
     )
+    if arguments.only:
+        models = {arguments.only: models[arguments.only]}
 
     header = f"{'Classifier':<18}{'sklearn':>10}{'ours':>10}{'delta':>10}{'F1':>10}{'fit ms':>10}"
     print(header)

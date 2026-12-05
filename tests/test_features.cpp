@@ -124,3 +124,28 @@ TEST_CASE("Extracting a dataset produces one row per sample with matching labels
     CHECK(matrix.labels == std::vector<int>{0, 1});
     CHECK(matrix.Row(0)[0] < matrix.Row(1)[0]);
 }
+
+TEST_CASE("HOG output size follows the cell size") {
+    CHECK(ic::MakeExtractor(ic::FeatureKind::kHog, SpecFor(28, true))->OutputSize() == 144);
+    CHECK(ic::MakeExtractor(ic::FeatureKind::kHog, SpecFor(32, true))->OutputSize() == 324);
+    CHECK(ic::MakeExtractor(ic::FeatureKind::kHog, SpecFor(28, true), 4)->OutputSize() == 1296);
+    CHECK(ic::MakeExtractor(ic::FeatureKind::kHog, SpecFor(32, true), 4)->OutputSize() == 1764);
+}
+
+TEST_CASE("HOG keeps the pixels left over when the size does not divide by the cell") {
+    // 28 = 3 * 8 + 4: an edge in the last four columns must still count.
+    ic::Image image = MakeImage(28, 1, 0);
+    for (int y = 0; y < 28; ++y) {
+        for (int x = 26; x < 28; ++x) {
+            image.pixels[static_cast<std::size_t>(y) * 28 + x] = 255;
+        }
+    }
+    const std::vector<float> cells = ic::HogCellHistograms(image, 3, 3);
+    float last_column = 0.0f;
+    for (int cy = 0; cy < 3; ++cy) {
+        for (int b = 0; b < ic::kHogBins; ++b) {
+            last_column += cells[(static_cast<std::size_t>(cy) * 3 + 2) * ic::kHogBins + b];
+        }
+    }
+    CHECK(last_column > 0.0f);
+}
